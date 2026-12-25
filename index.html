@@ -50,19 +50,40 @@ footer{border-top:1px solid var(--line);padding:18px clamp(16px,4vw,54px);color:
 .high-contrast{--bg:#000;--surface:#111;--surface2:#222;--text:#fff;--muted:#ddd;--line:#555;--accent:#ff0;--accent2:#ff0}
 body.high-contrast .nav-btn.active{background:#333}
 
+/* Barra lateral: só ícones; abre pelo botão de três barras */
+.menu-btn{width:40px;height:40px;flex:0 0 40px;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:11px;display:grid;place-content:center;gap:4px;padding:0}
+.menu-btn i{display:block;width:18px;height:2px;border-radius:2px;background:currentColor}
+.menu-btn:hover{border-color:var(--accent)}
+.topbar-left{display:flex;align-items:center;gap:12px}
+.layout{grid-template-columns:74px minmax(0,1fr)}
+.layout>main{grid-column:2}
+.sidebar{grid-column:1;grid-row:1;padding:40px 8px 20px;align-items:center;position:relative;z-index:8}
+.sidebar .nav-btn{position:relative;justify-content:center;width:48px;height:46px;padding:0;flex:0 0 46px}
+.sidebar .nav-text,.sidebar .nav-label,.sidebar .side-note{display:none}
+.sidebar .side-bottom{width:100%;border-top:0}
+.sidebar .nav-btn::after{content:attr(data-tip);position:absolute;left:0;bottom:calc(100% + 7px);white-space:nowrap;background:var(--surface3);color:var(--text);border:1px solid var(--accent);border-radius:8px;padding:5px 9px;font-size:12px;font-weight:700;box-shadow:var(--shadow);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .12s;z-index:20}
+.sidebar .nav-btn::before{content:"";position:absolute;left:19px;bottom:calc(100% + 2px);border:5px solid transparent;border-bottom:0;border-top-color:var(--accent);opacity:0;visibility:hidden;pointer-events:none;z-index:21}
+.sidebar .nav-btn:hover::after,.sidebar .nav-btn:hover::before,.sidebar .nav-btn:focus-visible::after,.sidebar .nav-btn:focus-visible::before{opacity:1;visibility:visible}
+body.menu-open .layout{grid-template-columns:230px minmax(0,1fr)}
+body.menu-open .sidebar{padding:24px 14px 20px;align-items:stretch}
+body.menu-open .sidebar .nav-btn{justify-content:flex-start;width:100%;padding:0 13px}
+body.menu-open .sidebar .nav-text,body.menu-open .sidebar .nav-label,body.menu-open .sidebar .side-note{display:block}
+body.menu-open .sidebar .nav-btn::after,body.menu-open .sidebar .nav-btn::before{display:none}
+body.menu-open .side-bottom{display:block;border-top:1px solid var(--line)}
+@media(max-width:700px){.layout,body.menu-open .layout{grid-template-columns:58px minmax(0,1fr)}.sidebar{padding:40px 4px 14px}body.menu-open .sidebar{position:fixed;top:68px;bottom:0;left:0;width:230px;background:var(--bg);box-shadow:0 0 0 100vmax #05040b99;overflow:auto;z-index:25}.topbar-left{gap:8px}.menu-btn{width:36px;height:36px;flex-basis:36px}}
 </style></head>
 <body>
 <a class="skip-link" href="#main-content">Pular para o conteúdo principal</a>
-<header class="topbar"><div class="brand"><div class="logo">d20</div><div>RPG <span>Nexus</span></div></div><div class="top-actions"><span id="userChip" class="user-chip"></span><div class="theme"><button id="lightBtn" aria-label="Tema claro">☼</button><button id="darkBtn" class="active" aria-label="Tema escuro">☾</button></div><button class="secondary" id="accountBtn" data-act="account">Entrar</button></div></header>
+<header class="topbar"><div class="topbar-left"><button type="button" class="menu-btn" id="menuBtn" aria-label="Abrir menu lateral" aria-expanded="false" aria-controls="sideNav"><i></i><i></i><i></i></button><div class="brand"><div class="logo">d20</div><div>RPG <span>Nexus</span></div></div></div><div class="top-actions"><span id="userChip" class="user-chip"></span><div class="theme"><button id="lightBtn" aria-label="Tema claro">☼</button><button id="darkBtn" class="active" aria-label="Tema escuro">☾</button></div><button class="secondary" id="accountBtn" data-act="account">Entrar</button></div></header>
 <div class="layout">
-<aside class="sidebar">
- <button class="nav-btn active" data-nav="home" onclick="navigate('home')"><span class="nav-icon">⌂</span><span class="nav-text">Início</span></button>
+<aside class="sidebar" id="sideNav">
+ <button data-tip="Início" aria-label="Início" class="nav-btn active" data-nav="home" onclick="navigate('home')"><span class="nav-icon">⌂</span><span class="nav-text">Início</span></button>
  <div class="nav-label">BIBLIOTECA</div>
- <button class="nav-btn" data-nav="systems" onclick="navigate('systems')"><span class="nav-icon">⚄</span><span class="nav-text">Sistemas</span></button>
+ <button data-tip="Sistemas" aria-label="Sistemas" class="nav-btn" data-nav="systems" onclick="navigate('systems')"><span class="nav-icon">⚄</span><span class="nav-text">Sistemas</span></button>
  <div class="nav-label">MINHA MESA</div>
- <button class="nav-btn" data-nav="campaigns" onclick="navigate('campaigns')"><span class="nav-icon">▱</span><span class="nav-text">Campanhas</span></button>
- <button class="nav-btn" data-nav="characters" onclick="navigate('characters')"><span class="nav-icon">♙</span><span class="nav-text">Personagens</span></button>
- <button class="nav-btn" onclick="openRules()"><span class="nav-icon">📖</span><span class="nav-text">Regras rápidas</span></button>
+ <button data-tip="Campanhas" aria-label="Campanhas" class="nav-btn" data-nav="campaigns" onclick="navigate('campaigns')"><span class="nav-icon">▱</span><span class="nav-text">Campanhas</span></button>
+ <button data-tip="Personagens" aria-label="Personagens" class="nav-btn" data-nav="characters" onclick="navigate('characters')"><span class="nav-icon">♙</span><span class="nav-text">Personagens</span></button>
+ <button data-tip="Regras rápidas" aria-label="Regras rápidas" class="nav-btn" onclick="openRules()"><span class="nav-icon">📖</span><span class="nav-text">Regras rápidas</span></button>
  <div class="side-bottom"><div class="side-note">Um espaço para organizar suas histórias, mesas e personagens.</div></div>
 </aside>
 <main id="main-content" role="main">
@@ -146,4 +167,22 @@ document.addEventListener("keydown", e => {
 
 
 <script>init();</script>
+<script>
+(function(){
+  const btn = document.getElementById('menuBtn'), estreito = () => matchMedia('(max-width:700px)').matches;
+  function abrir(sim, guardar){
+    document.body.classList.toggle('menu-open', sim);
+    btn.setAttribute('aria-expanded', sim);
+    btn.setAttribute('aria-label', sim ? 'Fechar menu lateral' : 'Abrir menu lateral');
+    if (guardar) { try { localStorage.setItem('nexus-menu', sim ? '1' : '0'); } catch (e) {} }
+  }
+  try { if (!estreito() && localStorage.getItem('nexus-menu') === '1') abrir(true); } catch (e) {}
+  btn.addEventListener('click', () => abrir(!document.body.classList.contains('menu-open'), true));
+  document.addEventListener('click', e => {
+    if (!estreito() || !document.body.classList.contains('menu-open') || e.target.closest('#menuBtn')) return;
+    if (e.target.closest('.nav-btn') || !e.target.closest('#sideNav') || e.target.id === 'sideNav') abrir(false);
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && estreito()) abrir(false); });
+})();
+</script>
 </body></html>
