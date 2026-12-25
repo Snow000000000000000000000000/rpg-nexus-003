@@ -1,0 +1,25 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RPG Nexus — Verificar configuração</title>
+<style>body{font-family:system-ui,sans-serif;background:#0b0b14;color:#f4f1ff;max-width:640px;margin:auto;padding:24px;line-height:1.5}li{list-style:none;border:1px solid #302b49;border-radius:10px;padding:10px 14px;margin:8px 0}ul{padding:0}a{color:#b69aff}code{color:#b69aff;word-break:break-all}</style></head>
+<body><h1>Verificar configuração</h1><p>Recarregue depois de cada mudança. <a href="index.html">Voltar ao site</a></p><ul id="r"></ul>
+<script src="config.js"></script><script>
+const ul=document.getElementById('r');
+function diz(ok,titulo,como=''){const li=document.createElement('li');li.textContent=(ok?'✅ ':'❌ ')+titulo;if(!ok&&como){const d=document.createElement('div');d.textContent=como;li.append(d)}ul.append(li);return ok}
+(async()=>{
+  const c=window.NEXUS_CONFIG||{}, url=(c.SUPABASE_URL||'').trim().replace(/\/(rest\/v1)?\/?$/,''), key=(c.SUPABASE_ANON_KEY||'').trim();
+  diz(location.protocol==='https:'||location.hostname==='localhost','Site aberto pela internet (https)','Abra pelo endereço do GitHub Pages, não clicando no arquivo.');
+  if(!diz(/^https:\/\/.+\.supabase\.co$/.test(url),'Endereço do Supabase no config.js','Preencha SUPABASE_URL com https://xxxx.supabase.co'))return;
+  if(!diz(key&&!key.startsWith('sb_secret_'),'Chave pública no config.js','Use a Publishable key. Nunca a Secret key.'))return;
+  try{
+    const r=await fetch(url+'/auth/v1/settings',{headers:{apikey:key}});
+    if(!diz(r.ok,'Supabase aceitou a chave','Confira se a chave é do mesmo projeto e se o projeto não está pausado.'))return;
+    const s=await r.json();
+    diz(s.external?.google,'Login com Google ligado no Supabase','Authentication → Sign In / Providers → Google.');
+    const t=await fetch(url+'/rest/v1/campaigns?select=id&limit=1',{headers:{apikey:key}});
+    const e=t.ok?{}:await t.json().catch(()=>({}));
+    // sem login, "permissão negada" (42501) é o esperado: a tabela existe e está protegida
+    diz(t.ok||e.code==='42501','Tabelas criadas (schema.sql)','Rode o schema.sql no SQL Editor. Resposta: '+(e.message||t.status));
+    const li=document.createElement('li');li.textContent='Endereço deste site, para Redirect URLs no Supabase: ';
+    const code=document.createElement('code');code.textContent=location.origin+location.pathname.replace(/[^/]*$/,'')+'**';li.append(code);ul.append(li);
+  }catch{diz(false,'Conexão com o Supabase','Confira o endereço, sua internet e se o projeto está pausado.')}
+})();
+</script></body></html>
