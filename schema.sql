@@ -69,6 +69,52 @@ create table if not exists public.campaign_rolls (
   created_at timestamptz not null default now()
 );
 
+-- Conserto: se as tabelas vieram de uma versão antiga, completa o que estiver faltando (não apaga dados)
+alter table public.profiles add column if not exists username text default 'Jogador';
+alter table public.campaigns add column if not exists owner_id uuid default auth.uid() references auth.users(id) on delete cascade;
+alter table public.campaigns add column if not exists name text default '';
+alter table public.campaigns add column if not exists system text default '';
+alter table public.campaigns add column if not exists description text default '';
+alter table public.campaigns add column if not exists status text default 'active';
+alter table public.campaigns add column if not exists created_at timestamptz default now();
+alter table public.campaign_members add column if not exists campaign_id uuid references public.campaigns(id) on delete cascade;
+alter table public.campaign_members add column if not exists user_id uuid references auth.users(id) on delete cascade;
+alter table public.campaign_members add column if not exists role text default 'player';
+alter table public.campaign_members add column if not exists joined_at timestamptz default now();
+alter table public.campaign_invites add column if not exists campaign_id uuid references public.campaigns(id) on delete cascade;
+alter table public.campaign_invites add column if not exists created_by uuid default auth.uid();
+alter table public.campaign_invites add column if not exists expires_at timestamptz default now() + interval '14 days';
+alter table public.campaign_invites add column if not exists max_uses int default 20;
+alter table public.campaign_invites add column if not exists uses int default 0;
+alter table public.characters add column if not exists owner_id uuid default auth.uid() references auth.users(id) on delete cascade;
+alter table public.characters add column if not exists campaign_id uuid references public.campaigns(id) on delete set null;
+alter table public.characters add column if not exists name text default '';
+alter table public.characters add column if not exists player_name text default '';
+alter table public.characters add column if not exists system text default '';
+alter table public.characters add column if not exists sheet_file text;
+alter table public.characters add column if not exists sheet_data jsonb default '{}'::jsonb;
+alter table public.characters add column if not exists created_at timestamptz default now();
+alter table public.characters add column if not exists updated_at timestamptz default now();
+alter table public.campaign_assets add column if not exists campaign_id uuid references public.campaigns(id) on delete cascade;
+alter table public.campaign_assets add column if not exists created_by uuid default auth.uid() references auth.users(id) on delete cascade;
+alter table public.campaign_assets add column if not exists kind text default '';
+alter table public.campaign_assets add column if not exists title text default '';
+alter table public.campaign_assets add column if not exists body text default '';
+alter table public.campaign_assets add column if not exists data jsonb default '{}'::jsonb;
+alter table public.campaign_assets add column if not exists visible boolean default false;
+alter table public.campaign_assets add column if not exists created_at timestamptz default now();
+alter table public.campaign_state add column if not exists data jsonb default '{}'::jsonb;
+alter table public.campaign_rolls add column if not exists campaign_id uuid references public.campaigns(id) on delete cascade;
+alter table public.campaign_rolls add column if not exists user_id uuid default auth.uid() references auth.users(id) on delete cascade;
+alter table public.campaign_rolls add column if not exists character_id uuid references public.characters(id) on delete set null;
+alter table public.campaign_rolls add column if not exists who text default '';
+alter table public.campaign_rolls add column if not exists label text default '';
+alter table public.campaign_rolls add column if not exists total text default '';
+alter table public.campaign_rolls add column if not exists secret boolean default false;
+alter table public.campaign_rolls add column if not exists created_at timestamptz default now();
+create unique index if not exists nexus_members_uq on public.campaign_members(campaign_id, user_id);
+create unique index if not exists nexus_state_uq on public.campaign_state(campaign_id);
+
 -- Funções auxiliares (security definer evita recursão nas regras)
 create or replace function public.is_master(cid uuid) returns boolean
 language sql stable security definer set search_path = public as
@@ -110,6 +156,11 @@ end $$;
 drop trigger if exists nexus_on_campaign on public.campaigns;
 create trigger nexus_on_campaign after insert on public.campaigns for each row execute function public.nexus_new_campaign();
 
+-- Campanhas já existentes: garante o mestre na lista de membros
+insert into public.campaign_members(campaign_id, user_id, role)
+  select id, owner_id, 'owner' from public.campaigns where owner_id is not null
+  on conflict do nothing;
+
 -- Quem sai da campanha leva o personagem junto
 create or replace function public.nexus_member_left() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -147,7 +198,8 @@ begin
 end $$;
 
 -- O mestre ajusta SOMENTE vida e energia das fichas da própria mesa
-create or replace function public.master_set_vital(cid uuid, field text, value int) returns void
+drop function if exists public.master_set_vital(uuid,text,int);
+create function public.master_set_vital(cid uuid, field text, value int) returns void
 language plpgsql security definer set search_path = public as $$
 begin
   if field not in ('vidaAt','pnAt','pvAtual','peAtual','intgAtual') then raise exception 'Campo não permitido.'; end if;
@@ -158,7 +210,8 @@ begin
 end $$;
 
 -- Grupo da campanha: jogadores veem nomes, nunca a ficha dos outros
-create or replace function public.campaign_party(cid uuid)
+drop function if exists public.campaign_party(uuid);
+create function public.campaign_party(cid uuid)
 returns table(user_id uuid, role text, username text, joined_at timestamptz, characters text)
 language sql stable security definer set search_path = public as $$
   select m.user_id, m.role, coalesce(p.username,'Jogador'), m.joined_at,
@@ -244,3 +297,7 @@ do $$ declare t text; begin
     then execute format('alter publication supabase_realtime add table public.%I', t); end if;
   end loop;
 end $$;
+
+-- Faz a API do Supabase enxergar as mudanças na hora
+notify pgrst, 'reload schema';
+select 'Banco pronto!' as resultado;
