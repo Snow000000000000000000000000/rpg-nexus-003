@@ -13,7 +13,7 @@ button{border:1px solid var(--line);background:var(--panel2);color:var(--text);b
 .tabs{display:flex;gap:7px;margin-bottom:16px}.tab{font-size:13px}.tab.on{background:var(--accent);color:#08101e;border-color:var(--accent)}
 .rb{background:#292033;border-color:#5a3047;color:#ffdce4;padding:6px 10px;font-size:11px}.rb:hover{background:#47233a}.x{color:var(--danger)}
 .page{display:none}.page.on{display:block}.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px}
-.card{background:linear-gradient(145deg,#191723,#10121c);border:1px solid var(--line);border-radius:16px;padding:17px;min-width:0;box-shadow:0 12px 34px #0005}
+.card{background:linear-gradient(145deg,#191723,#10121c);border:1px solid var(--line);border-radius:16px;padding:17px;min-width:0;box-shadow:0 4px 14px #0004}
 .card h2{font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent2);margin:0 0 12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .s12{grid-column:span 12}.s8{grid-column:span 8}.s7{grid-column:span 7}.s5{grid-column:span 5}.s4{grid-column:span 4}
 .f{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.w2{grid-column:span 2}
@@ -97,7 +97,7 @@ label input[type=checkbox]{vertical-align:-2px}
 .nivel-feitico-titulo,.dominio-titulo,.tecnica-maxima-titulo{font-weight:800;letter-spacing:.05em}.nivel-feitico-custo{color:var(--muted);font-size:12px;margin-left:auto}
 .registro-inventario-container{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:14px;align-items:start}
 .coluna-esquerda,.coluna-direita{display:flex;flex-direction:column;gap:14px;min-width:0}
-.aparencia-box,.personalidade-tabela-box,.inventario-box,.amaldicoado-topo>div,.aptidoes-amaldicoadas-container,.feiticos-amaldicoados-container,.card-invocacao,.card-treino{background:linear-gradient(145deg,#191723,#10121c);border:1px solid var(--line);border-radius:16px;padding:15px;min-width:0;box-shadow:0 12px 34px #0005}
+.aparencia-box,.personalidade-tabela-box,.inventario-box,.amaldicoado-topo>div,.aptidoes-amaldicoadas-container,.feiticos-amaldicoados-container,.card-invocacao,.card-treino{background:linear-gradient(145deg,#191723,#10121c);border:1px solid var(--line);border-radius:16px;padding:15px;min-width:0;box-shadow:0 4px 14px #0004}
 .aparencia-imagem{width:100%;max-width:280px;aspect-ratio:3/4;margin:0 auto 10px;border:1px dashed var(--line);border-radius:12px;overflow:hidden}
 .placeholder-imagem{height:100%;display:flex;align-items:center;justify-content:center;color:var(--muted)}
 .upload-imagem-container{display:flex;gap:8px;justify-content:center;margin-bottom:12px}
@@ -1777,6 +1777,26 @@ function mostrarAba(nome) {
 mostrarAba("pericias");
 
 // ===== UPLOAD DE IMAGEM DE APARÊNCIA =====
+// Fotos grandes deixavam cada salvamento pesado: limita a 900 px (GIF animado fica como está).
+function reduzirFoto(src) {
+  return new Promise(ok => {
+    if (!src.startsWith('data:image/') || src.startsWith('data:image/gif') || src.startsWith('data:image/svg') || src.length < 250000) return ok(src);
+    const foto = new Image();
+    foto.onload = () => {
+      const escala = Math.min(1, 900 / Math.max(foto.width, foto.height));
+      const tela = document.createElement('canvas');
+      tela.width = Math.max(1, Math.round(foto.width * escala));
+      tela.height = Math.max(1, Math.round(foto.height * escala));
+      tela.getContext('2d').drawImage(foto, 0, 0, tela.width, tela.height);
+      let menor = tela.toDataURL('image/webp', 0.85);
+      if (!menor.startsWith('data:image/webp')) menor = tela.toDataURL(src.startsWith('data:image/png') ? 'image/png' : 'image/jpeg', 0.85);
+      ok(menor.length < src.length ? menor : src);
+    };
+    foto.onerror = () => ok(src);
+    foto.src = src;
+  });
+}
+
 document.getElementById('upload-aparencia').addEventListener('change', function(e) {
   const file = e.target.files[0];
   
@@ -1788,10 +1808,12 @@ document.getElementById('upload-aparencia').addEventListener('change', function(
       const placeholder = document.getElementById('placeholder-texto');
       const btnRemover = document.getElementById('btn-remover-imagem');
       
-      img.src = event.target.result;
-      img.style.display = 'block';
-      placeholder.style.display = 'none';
-      btnRemover.style.display = 'inline-block';
+      reduzirFoto(event.target.result).then(src => {
+        img.src = src;
+        img.style.display = 'block';
+        placeholder.style.display = 'none';
+        btnRemover.style.display = 'inline-block';
+      });
     };
     
     reader.readAsDataURL(file);
@@ -3000,12 +3022,17 @@ function preencherFicha(dados) {
 
 // ===== SALVAR NO NAVEGADOR =====
 const CHAVE = 'ficha_fm25_v1_' + (new URLSearchParams(location.search).get('character') || 'default');
+let ultimoSalvo = '';
 function salvarFicha(silencioso) {
   if (!pronto) return;
   try {
     const dadosNexus = coletarDadosFicha();
+    // nada mudou desde o último salvamento: não grava nem envia de novo
+    const assinatura = JSON.stringify(dadosNexus, (k, v) => k === 'dataSalvamento' ? undefined : v);
+    if (silencioso && assinatura === ultimoSalvo) return;
     localStorage.setItem(CHAVE, JSON.stringify(dadosNexus));
     if (window.parent !== window) window.parent.postMessage({type:'nexus-sheet-save',key:CHAVE,data:dadosNexus}, '*');
+    ultimoSalvo = assinatura;
     if (!silencioso) mostrarStatus('✅ Ficha salva!');
   } catch (e) {
     mostrarStatus('⚠️ Não coube no navegador. Exporte o .json ou use uma imagem menor.');
@@ -3204,6 +3231,11 @@ window.addEventListener('load', () => {
   if (d) { carregando = true; preencherFicha(d); carregando = false; }
   pronto = true;
   salvarFicha(true);
+  // fotos antigas, salvas no tamanho original, são reduzidas uma única vez
+  const foto = document.getElementById('imagem-personagem'), original = foto.getAttribute('src') || '';
+  if (new URLSearchParams(location.search).get('ro') !== '1') reduzirFoto(original).then(src => {
+    if (src !== original && foto.getAttribute('src') === original) foto.src = src;
+  });
   initFree();
   $('#qexp').addEventListener('keydown', e => { if (e.key === 'Enter') quick(); });
 });

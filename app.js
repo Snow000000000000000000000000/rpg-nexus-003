@@ -131,7 +131,7 @@ async function createCharacter(e){
 async function renderCharacters(){
   const list=$('characterList');
   if(!canUse()){list.innerHTML=emptyBox('♟','Entre para ver seus personagens','Suas fichas ficam salvas na sua conta.','<button class="primary" data-act="account">Entrar</button>');$('characterCount').textContent='';return}
-  const [items,camps]=await Promise.all([db.list('characters'),db.list('campaigns')]);
+  const [items,camps]=await Promise.all([db.list('characters',{},0,true),db.list('campaigns')]);
   const mine=items.filter(c=>localMode()||c.owner_id===uid());
   $('characterCount').textContent=mine.length+' personagem(ns)';
   list.innerHTML=mine.length?'<div class="item-grid">'+mine.map(c=>`<article class="item"><span class="meta">${MODELS[modelOf(c)].glyph} ${esc(c.system)}</span><h3>${esc(c.name)}</h3><p>${c.player_name?'Jogador: '+esc(c.player_name):'Jogador não informado'} · ${esc(camps.find(x=>x.id===c.campaign_id)?.name||'Sem campanha')}</p><div class="item-actions"><button class="primary" data-act="sheet" data-id="${esc(c.id)}">Abrir ficha →</button><button class="secondary" data-act="rename" data-id="${esc(c.id)}">Renomear</button><button class="danger-btn" data-act="delchar" data-id="${esc(c.id)}">Excluir</button></div></article>`).join('')+'</div>'
@@ -156,6 +156,7 @@ const sheetStatus=t=>{$('syncStatus').textContent=t};
 const time=v=>v?new Date(v).getTime():0;
 async function openSheet(id){
   await flushSaves();
+  clearTimeout(saving.get(id)?.timer);saving.delete(id); // uma nova tentativa antiga não pode passar por cima do que for aberto agora
   const c=await db.one('characters',id);if(!c)return notify('Ficha não encontrada.',true);
   const model=modelOf(c), key=MODELS[model].prefix+id, ro=!localMode()&&c.owner_id!==uid();
   const pend=localStorage.getItem('nexus-pending-'+id);
@@ -199,7 +200,12 @@ async function runSave(id){
     job.sheet.base=time(now);
     if(!saving.has(id))localStorage.removeItem('nexus-pending-'+id);else localStorage.setItem('nexus-pending-'+id,job.sheet.base);
     sheetStatus(localMode()?'✓ Salvo neste navegador':'✓ Salvo na nuvem');
-  }catch(e){console.warn(e);sheetStatus('⚠ Não salvou na nuvem (guardado neste aparelho). Motivo: '+(e?.message||e))}
+  }catch(e){
+    console.warn(e);sheetStatus('⚠ Não salvou na nuvem (guardado neste aparelho). Motivo: '+(e?.message||e));
+    // tenta de novo sozinho, se não houver um salvamento mais novo na fila
+    job.tentativas=(job.tentativas||0)+1;
+    if(job.tentativas<=3&&!saving.has(id)&&localStorage.getItem('nexus-pending-'+id)!==null){job.timer=setTimeout(()=>runSave(id),10000);saving.set(id,job)}
+  }
 }
 const flushSaves=()=>Promise.all([...saving.keys()].map(runSave));
 window.addEventListener('pagehide',flushSaves);
@@ -244,7 +250,7 @@ window.addEventListener('storage',e=>{if(localMode()&&e.key?.startsWith('nexus-'
 /* ---------- Início ---------- */
 async function renderHome(){
   const box=$('homeRecent');
-  const [camps,chars]=canUse()?await Promise.all([db.list('campaigns'),db.list('characters')]):[[],[]];
+  const [camps,chars]=canUse()?await Promise.all([db.list('campaigns'),db.list('characters',{},0,true)]):[[],[]];
   const all=[...camps.slice(0,2).map(c=>({type:'Campanha',act:'campaign',...c})),...chars.filter(c=>localMode()||c.owner_id===uid()).slice(0,2).map(c=>({type:'Personagem',act:'sheet',...c}))];
   box.innerHTML=all.length?all.map(x=>`<div class="item"><span class="meta">${x.type}</span><h3>${esc(x.name)}</h3><p>${esc(x.system)}</p><button class="secondary" data-act="${x.act}" data-id="${esc(x.id)}">Abrir →</button></div>`).join(''):'<div class="item"><h3>Seu espaço está pronto</h3><p>Quando criar campanhas e personagens, seus acessos recentes aparecerão aqui.</p></div>';
 }

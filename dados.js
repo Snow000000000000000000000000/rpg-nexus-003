@@ -16,19 +16,31 @@ const LOCAL_KEYS={campaigns:'nexus-campaigns',characters:'nexus-characters',camp
 const stamp=r=>r.created_at||r.created||'';
 const check=({data,error})=>{if(error)throw new Error(error.message);return data};
 
+/* Fichas são pesadas (têm a foto). Guarda na memória e só baixa de novo as que mudaram. */
+const COLUNAS_PERSONAGEM='id,owner_id,campaign_id,name,player_name,system,sheet_file,created_at,updated_at';
+const fichas=new Map();
+async function completarFichas(rows){
+  const velhas=rows.filter(r=>!fichas.has(r.id)||fichas.get(r.id).updated_at!==r.updated_at).map(r=>r.id);
+  if(velhas.length)for(const x of check(await sb.from('characters').select('id,updated_at,sheet_data').in('id',velhas))||[])fichas.set(x.id,x);
+  return rows.map(r=>({...r,sheet_data:fichas.get(r.id)?.sheet_data||{}}));
+}
+
 const db={
-  async list(table,eq={},limit){
+  /* leve: lista personagens sem o conteúdo das fichas */
+  async list(table,eq={},limit,leve){
     if(localMode()){
       const rows=getLocal(LOCAL_KEYS[table]).filter(r=>Object.entries(eq).every(([k,v])=>r[k]===v))
         .sort((a,b)=>stamp(b).localeCompare(stamp(a)));
       return limit?rows.slice(0,limit):rows;
     }
     if(!session)return [];
-    let q=sb.from(table).select('*');
+    const personagens=table==='characters';
+    let q=sb.from(table).select(personagens?COLUNAS_PERSONAGEM:'*');
     for(const [k,v] of Object.entries(eq))q=q.eq(k,v);
     q=q.order('created_at',{ascending:false});
     if(limit)q=q.limit(limit);
-    return check(await q)||[];
+    const rows=check(await q)||[];
+    return personagens&&!leve?completarFichas(rows):rows;
   },
   async one(table,id){return (await db.list(table,{id}))[0]||null},
   async insert(table,row){

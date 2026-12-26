@@ -102,7 +102,7 @@ async function viewRolls(c, master) {
 
 
 async function viewOverview(c,master){
-  const [all,chars]=await Promise.all([assets(),db.list('characters',{campaign_id:c.id})]);
+  const [all,chars]=await Promise.all([assets(),db.list('characters',{campaign_id:c.id},0,true)]);
   const n=k=>all.filter(a=>a.kind===k).length, last=all.find(a=>a.kind==='session');
   return `<div class="stat-grid"><div class="stat"><strong>${master?chars.length:chars.filter(x=>x.owner_id===uid()||localMode()).length}</strong><span>${master?'FICHAS NA MESA':'SEUS PERSONAGENS'}</span></div><div class="stat"><strong>${n('session')}</strong><span>SESSÕES</span></div><div class="stat"><strong>${n('discovery')}</strong><span>DESCOBERTAS</span></div><div class="stat"><strong>${n('homebrew')}</strong><span>HOMEBREW</span></div></div>
   <div class="item-grid"><div class="item"><span class="meta">SEU PERSONAGEM</span><h3>Quem vai para esta mesa?</h3><p>Escolha um personagem que já existe ou crie um novo, começando pela ficha.</p><div class="item-actions"><button class="primary" data-act="pick">Escolher personagem</button></div></div>
