@@ -3134,18 +3134,26 @@ function rolarD20(mod, nome) {
   toast(d + mod, `${nome}: d20 (${d}) ${mod < 0 ? '−' : '+'} ${Math.abs(mod)}${d === 20 ? ' • 20 NATURAL' : d === 1 ? ' • 1 NATURAL' : ''}`);
 }
 // acerto e dano juntos; "+5" vira 1d20+5
-function rolarAtaque(nome, acerto, dano, semAcerto, critico) {
+function rolarAtaque(nome, acerto, dano, semAcerto, critico, mult) {
   let ax = acerto.trim();
   if (/^[+-]?\d+$/.test(ax)) ax = '1d20' + (/^[+-]/.test(ax) ? '' : '+') + ax;
   const h = ax ? dice(ax) : (semAcerto ? null : dice('1d20'));
   const dm = dano.trim() ? dice(dano) : null;
   if ((ax && !h) || (dano.trim() && !dm) || (!h && !dm)) return toast('!', 'Confira acerto e dano (ex.: +5 e 3d8+2)');
-  const total = [h, dm].filter(Boolean).map(q => q.t).join(' ▸ ');
   // margem de crítico da arma: vale o d20 puro, sem os bônus
   const d20 = h && h.f && h.f.q === 1 && h.f.s === 20 ? h.f.r[0] : null;
   const crit = critico !== undefined && d20 !== null && d20 >= critico;
   const marca = critico === undefined ? (h ? natural(h) : '') : crit ? ` • 💥 CRÍTICO! (d20 = ${d20}, margem ${critico})` : d20 === 1 ? ' • 1 NATURAL' : '';
-  toast(crit ? '💥 ' + total : total, `${nome}: ${h ? 'acerto ' + h.s + marca : ''}${h && dm ? ' | ' : ''}${dm ? 'dano ' + dm.s : ''}`);
+  // no crítico, o resultado dos dados de dano é multiplicado; os bônus fixos entram uma vez só
+  let extra = '';
+  if (crit && dm && mult > 1) {
+    const fixo = (dano.replace(/\s/g, '').match(/[+-]?(\d*d\d+|\d+)/gi) || []).filter(x => !/d/i.test(x)).reduce((a, x) => a + Number(x), 0);
+    const dados = dm.t - fixo;
+    extra = ` → dados ${dados} ×${mult}${fixo ? (fixo > 0 ? ' +' : ' −') + Math.abs(fixo) : ''} = ${dados * mult + fixo}`;
+    dm.t = dados * mult + fixo;
+  }
+  const total = [h, dm].filter(Boolean).map(q => q.t).join(' ▸ ');
+  toast(crit ? '💥 ' + total : total, `${nome}: ${h ? 'acerto ' + h.s + marca : ''}${h && dm ? ' | ' : ''}${dm ? 'dano ' + dm.s + extra : ''}`);
 }
 document.addEventListener('click', ev => {
   const b = ev.target.closest('button');

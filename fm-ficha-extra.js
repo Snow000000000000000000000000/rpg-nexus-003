@@ -357,6 +357,7 @@
     const i = tr.querySelectorAll('input'), w = a.arma;
     [a.t, '', w.dano, w.crit, w.tipo, w.alcance, w.prop].forEach((v, n) => { i[n].value = v; });
     tr.querySelector('.atq-base').value = w.base;
+    tr.querySelector('.atq-mult').value = '2';
     atualizarAtaques();
   }
 
@@ -368,7 +369,9 @@
       if (card.dataset.cat && d.habilidades[i]) { d.habilidades[i].id = card.dataset.cat; d.habilidades[i].fx = card.dataset.fx || ''; }
     });
     document.querySelectorAll('.tabela-ataques tbody tr').forEach((tr, i) => {
-      if (d.tabelaAtaques[i]) d.tabelaAtaques[i].base = tr.querySelector('.atq-base').value;
+      if (!d.tabelaAtaques[i]) return;
+      d.tabelaAtaques[i].base = tr.querySelector('.atq-base').value;
+      d.tabelaAtaques[i].mult = tr.querySelector('.atq-mult').value;
     });
     document.querySelectorAll('.aptidao-card').forEach((card, i) => {
       if (card.dataset.cat && d.aptidoes[i]) { d.aptidoes[i].id = card.dataset.cat; d.aptidoes[i].fx = card.dataset.fx || ''; }
@@ -383,7 +386,11 @@
   window.preencherFicha = function (dados) {
     if (!dados) return;
     const antes = carregando; carregando = true;
-    garantirLinhas((dados.tabelaAtaques || []).length);
+    const salvos = (dados.tabelaAtaques || []).length;
+    garantirLinhas(salvos);
+    // ataques apagados não voltam ao abrir a ficha
+    const linhasAtq = document.querySelector('.tabela-ataques tbody').rows;
+    while (salvos && linhasAtq.length > salvos) linhasAtq[linhasAtq.length - 1].remove();
     linhasInv().forEach(limparItem);
     while (linhasInv().length < (dados.inventario || []).length) novaLinhaInv();
     preencherOriginal.apply(this, arguments);
@@ -396,6 +403,7 @@
     document.querySelectorAll('.tabela-ataques tbody tr').forEach((tr, i) => {
       const a = (dados.tabelaAtaques || [])[i];
       // fichas antigas: quem já tinha o acerto escrito continua rolando só aquele valor
+      tr.querySelector('.atq-mult').value = a?.mult || '2';
       tr.querySelector('.atq-base').value = a?.base ?? (String(a?.bonus || '').trim() ? 'nenhum' : 'cac');
     });
     aplicado = { ...(dados.autoAplicado || {}) };
@@ -407,6 +415,16 @@
   const BASES = [['cac', 'Corpo a corpo'], ['cacdes', 'Corpo a corpo (DES)'], ['dist', 'A distância'], ['amal', 'Amaldiçoado'], ['nenhum', 'Só o bônus']];
   function prepararLinha(tr) {
     if (tr.querySelector('.atq-base')) return;
+    const margem = tr.querySelectorAll('input')[3];
+    margem.placeholder = 'Margem';
+    margem.setAttribute('aria-label', 'Margem de crítico');
+    const mult = h('select', 'atq-mult');
+    mult.setAttribute('aria-label', 'Multiplicador do crítico');
+    [2, 3, 4, 5].forEach(n => { const o = h('option', '', '×' + n); o.value = n; mult.append(o); });
+    margem.after(mult);
+    const apagar = h('button', 'atq-apagar', '🗑️'); apagar.type = 'button';
+    apagar.title = 'Apagar ataque'; apagar.setAttribute('aria-label', 'Apagar ataque');
+    tr.querySelector('button[data-atq]').after(apagar);
     const td = tr.querySelectorAll('input')[1].closest('td');
     const bonus = td.querySelector('input');
     bonus.placeholder = 'Arma +0';
@@ -423,6 +441,8 @@
       const tr = corpo.rows[0].cloneNode(true);
       tr.querySelectorAll('input').forEach(i => { i.value = ''; });
       tr.querySelector('.atq-base').value = 'cac';
+      tr.querySelector('.atq-mult').value = '2';
+      tr.querySelector('.atq-total').textContent = '';
       corpo.append(tr);
     }
   }
@@ -460,6 +480,22 @@
       if (dano.length) saida.append(' ', selo(dano, false, sinal(dano.reduce((t, f) => t + f.valor, 0)) + ' dano'));
     });
   }
+  function limparAtaque(tr) {
+    tr.querySelectorAll('input').forEach(i => { i.value = ''; });
+    tr.querySelector('.atq-base').value = 'cac';
+    tr.querySelector('.atq-mult').value = '2';
+  }
+  document.querySelector('.tabela-ataques').addEventListener('click', ev => {
+    const b = ev.target.closest('.atq-apagar');
+    if (!b) return;
+    const tr = b.closest('tr');
+    const preenchido = [...tr.querySelectorAll('input')].some(i => i.value.trim());
+    if (preenchido && !confirm('Deseja realmente apagar este ataque?')) return;
+    // a última linha só é esvaziada, para sempre sobrar onde escrever
+    if (tr.parentElement.rows.length > 1) tr.remove(); else limparAtaque(tr);
+    atualizarAtaques();
+    window.salvarFicha(true);
+  });
   // o clique em "Atacar" passa por aqui antes do tratamento original
   document.addEventListener('click', ev => {
     const b = ev.target.closest('button[data-atq]');
@@ -475,7 +511,7 @@
     // com atributo escolhido o ataque é sempre 1d20 + bônus (inclusive bônus em dado, como +1d4)
     const acerto = base === 'nenhum' ? r.expr : '1d20' + r.expr;
     const margem = i[3].value.match(/\d+/); // campo Crít. vazio vale 20
-    window.rolarAtaque(i[0].value || 'Ataque', acerto, dano, false, margem ? Number(margem[0]) : 20);
+    window.rolarAtaque(i[0].value || 'Ataque', acerto, dano, false, margem ? Number(margem[0]) : 20, Number(tr.querySelector('.atq-mult').value));
     window.salvarFicha(true);
   }, true);
   document.querySelector('.tabela-ataques').addEventListener('input', atualizarAtaques);
@@ -647,7 +683,11 @@
   .habilidade-descricao textarea,.aptidao-card[data-cat] textarea{min-height:170px}
   .atq-base{font-size:11px;padding:5px;margin-bottom:4px;min-width:120px}
   .atq-total{display:block;font-size:11px;color:var(--good);font-weight:800;margin-top:3px}
-  .fm-mais{margin-top:9px}`;
+  .fm-mais{margin-top:9px}
+  .tabela-ataques td{vertical-align:top}
+  .atq-mult{display:block;width:100%;margin-top:4px;font-size:12px;padding:5px}
+  .atq-apagar{margin-left:5px;padding:6px 8px}
+  .tabela-ataques td.acao{white-space:nowrap}`;
   document.head.append(css);
 
   document.querySelectorAll('.tabela-ataques tbody tr').forEach(prepararLinha);
