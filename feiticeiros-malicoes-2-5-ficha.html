@@ -3134,14 +3134,18 @@ function rolarD20(mod, nome) {
   toast(d + mod, `${nome}: d20 (${d}) ${mod < 0 ? '−' : '+'} ${Math.abs(mod)}${d === 20 ? ' • 20 NATURAL' : d === 1 ? ' • 1 NATURAL' : ''}`);
 }
 // acerto e dano juntos; "+5" vira 1d20+5
-function rolarAtaque(nome, acerto, dano, semAcerto) {
+function rolarAtaque(nome, acerto, dano, semAcerto, critico) {
   let ax = acerto.trim();
   if (/^[+-]?\d+$/.test(ax)) ax = '1d20' + (/^[+-]/.test(ax) ? '' : '+') + ax;
   const h = ax ? dice(ax) : (semAcerto ? null : dice('1d20'));
   const dm = dano.trim() ? dice(dano) : null;
   if ((ax && !h) || (dano.trim() && !dm) || (!h && !dm)) return toast('!', 'Confira acerto e dano (ex.: +5 e 3d8+2)');
   const total = [h, dm].filter(Boolean).map(q => q.t).join(' ▸ ');
-  toast(total, `${nome}: ${h ? 'acerto ' + h.s + natural(h) : ''}${h && dm ? ' | ' : ''}${dm ? 'dano ' + dm.s : ''}`);
+  // margem de crítico da arma: vale o d20 puro, sem os bônus
+  const d20 = h && h.f && h.f.q === 1 && h.f.s === 20 ? h.f.r[0] : null;
+  const crit = critico !== undefined && d20 !== null && d20 >= critico;
+  const marca = critico === undefined ? (h ? natural(h) : '') : crit ? ` • 💥 CRÍTICO! (d20 = ${d20}, margem ${critico})` : d20 === 1 ? ' • 1 NATURAL' : '';
+  toast(crit ? '💥 ' + total : total, `${nome}: ${h ? 'acerto ' + h.s + marca : ''}${h && dm ? ' | ' : ''}${dm ? 'dano ' + dm.s : ''}`);
 }
 document.addEventListener('click', ev => {
   const b = ev.target.closest('button');
@@ -3222,5 +3226,6 @@ window.addEventListener('message',function(event){
 })();
 </script>
 <script src="fm-habilidades.js"></script>
+<script src="fm-itens.js"></script>
 <script src="fm-ficha-extra.js"></script>
 </body></html>
