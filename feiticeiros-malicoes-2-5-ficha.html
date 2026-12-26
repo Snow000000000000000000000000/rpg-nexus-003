@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ficha F&amp;M v2.5</title>
+<script>if (window.parent !== window) document.documentElement.classList.add('no-hub');</script>
 <style>
 :root{--bg:#08090f;--panel:#11131d;--panel2:#1a1d2b;--line:#343247;--text:#f5f3fb;--muted:#aaa6bd;--accent:#8955f5;--accent2:#b69aff;--good:#74d8b0;--danger:#ff7185;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
@@ -131,6 +132,15 @@ body.nexus-light input,body.nexus-light select,body.nexus-light textarea{backgro
 body.nexus-light td{border-color:#e8e2f1!important}
 body.nexus-light .rb{background:#eee8fa!important;color:#5935a8!important;border-color:#d8c9f5!important}
 body.nexus-light .tab.on{color:#fff!important}
+
+/* usa toda a largura disponível */
+header{padding-left:clamp(14px,2vw,32px);padding-right:clamp(14px,2vw,32px)}
+main{max-width:1900px;padding-left:clamp(10px,1.6vw,26px);padding-right:clamp(10px,1.6vw,26px)}
+/* dentro do hub o cabeçalho fica compacto, para sobrar espaço para a ficha */
+html.no-hub header{padding-top:8px;padding-bottom:8px;align-items:center}
+html.no-hub header .eyebrow,html.no-hub header .sub{display:none}
+html.no-hub h1{font-size:18px;margin:0}
+html.no-hub main{margin-top:12px;padding-bottom:30px}
 </style></head><body>
 <header><div><div class="eyebrow">FICHA DE PERSONAGEM v2.5</div><h1>FEITICEIROS &amp; MALDIÇÕES</h1><div class="sub">Salva automaticamente neste navegador</div></div>
 <div class="actions"><span class="status-salvamento" id="status-salvamento"></span><button type="button" onclick="salvarFicha()">Salvar</button><button type="button" onclick="exportarFicha()">Exportar JSON</button><button type="button" onclick="document.getElementById('input-importar').click()">Importar</button><button type="button" onclick="window.print()">Imprimir / PDF</button><button type="button" class="x" onclick="resetarFicha()">Nova ficha</button><input type="file" id="input-importar" accept=".json,application/json" hidden onchange="importarFicha(event)"></div></header>

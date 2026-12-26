@@ -167,7 +167,7 @@
     B = somar(); aplicarCampos(); // alguns bônus dependem de um atributo que acabou de mudar
     window.atualizarTudo();
     window.calcularEspacosOcupados();
-    pintarCartoes(); pintarBonus();
+    pintarCartoes(); pintarBonus(); atualizarFeiticos();
   }
   function recalcular() {
     if (typeof carregando !== 'undefined' && carregando) return;
@@ -379,6 +379,10 @@
     linhasInv().forEach((tr, i) => {
       if (tr.dataset.cat && d.inventario[i]) { d.inventario[i].id = tr.dataset.cat; d.inventario[i].fx = tr.dataset.fx || ''; }
     });
+    for (let n = 0; n <= 5; n++) cartoesDoNivel(n).forEach((card, i) => {
+      const f = d.feiticos[`nivel${n}`]?.[i];
+      if (f) EXTRAS_FEIT.forEach(([k, sel]) => { f[k] = card.querySelector(sel)?.value ?? ''; });
+    });
     d.autoAplicado = { ...aplicado };
     return d;
   };
@@ -407,6 +411,15 @@
       tr.querySelector('.atq-base').value = a?.base ?? (String(a?.bonus || '').trim() ? 'nenhum' : 'cac');
     });
     aplicado = { ...(dados.autoAplicado || {}) };
+    for (let n = 0; n <= 5; n++) cartoesDoNivel(n).forEach((card, i) => {
+      prepararFeitico(card);
+      const f = dados.feiticos?.[`nivel${n}`]?.[i];
+      if (!f) return;
+      EXTRAS_FEIT.forEach(([k, sel]) => { if (f[k] !== undefined) card.querySelector(sel).value = f[k]; });
+      // fichas antigas: mantém o mesmo jeito de rolar de antes
+      if (f.base === undefined) card.querySelector('.fs-base').value = String(f.acerto || '').trim() ? 'nenhum' : 'sem';
+      if (!f.mult) card.querySelector('.fs-mult').value = '2';
+    });
     carregando = antes;
     aplicarTudo();
   };
@@ -454,9 +467,9 @@
     }
     return num(el(base + '-total').innerText);
   }
-  function acertoDe(tr) {
-    const base = tr.querySelector('.atq-base').value;
-    let arma = tr.querySelectorAll('input')[1].value.replace(/\s/g, '');
+  const acertoDe = tr => acertoCom(tr.querySelector('.atq-base').value, tr.querySelectorAll('input')[1].value);
+  function acertoCom(base, bonusManual) {
+    let arma = String(bonusManual).replace(/\s/g, '');
     const v = valorBase(base);
     if (v === null) return { expr: arma, ok: true };
     if (arma && !/^[+-]?(\d*d\d+|\d+)([+-](\d*d\d+|\d+))*$/i.test(arma)) return { ok: false };
@@ -516,6 +529,110 @@
   }, true);
   document.querySelector('.tabela-ataques').addEventListener('input', atualizarAtaques);
   document.querySelector('.tabela-ataques').addEventListener('change', atualizarAtaques);
+
+  /* ---------- feitiços: tipo, acerto, crítico e sustentação ---------- */
+  const TIPOS_FEIT = ['—', 'Dano', 'Auxiliar', 'Curativo', 'Especial', 'Passivo'];
+  const DURACOES = ['—', 'Imediata', 'Duradoura', 'Sustentado', 'Concentração', 'Variável'];
+  const BASES_FEIT = [['amal', 'Amaldiçoado'], ['cac', 'Corpo a corpo'], ['cacdes', 'Corpo a corpo (DES)'], ['dist', 'A distância'], ['nenhum', 'Só o bônus'], ['sem', 'Sem ataque (só dano)']];
+  const nivelDoFeitico = card => Number(card.closest('[id^="feiticos-nivel-"]')?.id.match(/\d+$/)?.[0]) || 0;
+  const sustentoPadrao = card => nivelDoFeitico(card) >= 3 ? 2 : 1; // regra do livro
+  function campoLista(cls, rotulo, opcoes) {
+    const div = h('div', 'fm-campo'), sel = h('select', cls);
+    div.append(h('label', '', rotulo));
+    sel.setAttribute('aria-label', rotulo);
+    opcoes.forEach(o => { const [v, t] = Array.isArray(o) ? o : [o === '—' ? '' : o, o]; const op = h('option', '', t); op.value = v; sel.append(op); });
+    div.append(sel);
+    return div;
+  }
+  function prepararFeitico(card) {
+    if (card.querySelector('.fs-base')) return;
+    const detalhes = card.querySelector('.feitico-detalhes'), rolagem = card.querySelector('.feitico-rolagem');
+
+    const tipos = h('div', 'fm-grade');
+    tipos.append(campoLista('fs-tipo', 'Tipo de feitiço', TIPOS_FEIT), campoLista('fs-duracao', 'Tipo de duração', DURACOES));
+    detalhes.prepend(tipos);
+
+    const sust = h('div', 'fm-sust');
+    const custo = h('div', 'fm-campo'), qtd = h('input', 'fs-custo');
+    qtd.type = 'number'; qtd.min = 0; qtd.placeholder = sustentoPadrao(card);
+    qtd.setAttribute('aria-label', 'PE por rodada');
+    custo.append(h('label', '', 'PE por rodada'), qtd);
+    const gastar = h('button', 'fs-gastar', '♻️ Sustentar (gasta PE)'); gastar.type = 'button';
+    sust.append(custo, gastar, h('small', '', `Vazio usa o custo do livro: ${sustentoPadrao(card)} PE.`));
+    tipos.after(sust);
+
+    const bonus = card.querySelector('.f-acerto');
+    const campoBonus = bonus.parentElement;
+    campoBonus.querySelector('label').textContent = 'Bônus manual';
+    bonus.placeholder = 'Ex: +2';
+    campoBonus.before(campoLista('fs-base', 'Acerto com', BASES_FEIT));
+    campoBonus.append(h('span', 'atq-total'));
+    card.querySelector('.f-dano').parentElement.querySelector('label').textContent = 'Dano / cura';
+
+    const critico = h('div', 'fm-campo'), margem = h('input', 'fs-margem');
+    margem.type = 'text'; margem.inputMode = 'numeric'; margem.placeholder = 'Margem (20)';
+    margem.setAttribute('aria-label', 'Margem de crítico');
+    const mult = h('select', 'fs-mult');
+    mult.setAttribute('aria-label', 'Multiplicador do crítico');
+    [2, 3, 4, 5].forEach(n => { const o = h('option', '', '×' + n); o.value = n; mult.append(o); });
+    critico.append(h('label', '', 'Crítico'), margem, mult);
+    card.querySelector('.f-dano').parentElement.after(critico);
+    atualizarFeitico(card);
+  }
+  function atualizarFeitico(card) {
+    if (!card.querySelector('.fs-base')) return;
+    const base = card.querySelector('.fs-base').value;
+    card.querySelector('.fm-sust').hidden = card.querySelector('.fs-duracao').value !== 'Sustentado';
+    card.querySelector('[data-feit="conjurar"]').hidden = card.querySelector('.fs-tipo').value === 'Passivo';
+    card.querySelector('.f-acerto').disabled = base === 'sem' || soLeitura;
+    card.querySelector('.fs-margem').parentElement.hidden = base === 'sem';
+    const saida = card.querySelector('.feitico-rolagem .atq-total');
+    saida.textContent = '';
+    if (base === 'sem') return;
+    const r = acertoCom(base, card.querySelector('.f-acerto').value);
+    if (!r.ok || !r.expr) return;
+    saida.textContent = 'Acerto: ' + r.expr;
+    const k = base === 'cacdes' ? 'Cac' : { cac: 'Cac', dist: 'Dist', amal: 'Amal' }[base];
+    const fontes = k ? fontesDe(['acerto', 'acerto' + k]) : [];
+    if (fontes.length) saida.append(' ', selo(fontes, true, sinal(fontes.reduce((t, f) => t + f.valor, 0)) + ' hab.'));
+  }
+  const atualizarFeiticos = () => document.querySelectorAll('.feitico-card').forEach(atualizarFeitico);
+  function rolarFeitico(card) {
+    const nome = card.querySelector('.feitico-nome').value || 'Feitiço';
+    const base = card.querySelector('.fs-base').value, dano = card.querySelector('.f-dano').value.trim();
+    if (base === 'sem') {
+      if (!dano) return window.toast('!', 'Preencha o dano ou escolha com o que o feitiço acerta');
+      return window.rolarAtaque(nome, '', dano, true);
+    }
+    const r = acertoCom(base, card.querySelector('.f-acerto').value);
+    if (!r.ok || (base === 'nenhum' && !r.expr)) return window.toast('!', 'Confira o bônus do feitiço (ex.: +2 ou +1d4)');
+    const margem = card.querySelector('.fs-margem').value.match(/\d+/);
+    window.rolarAtaque(nome, base === 'nenhum' ? r.expr : '1d20' + r.expr, dano, false, margem ? Number(margem[0]) : 20, Number(card.querySelector('.fs-mult').value));
+  }
+  function sustentar(card) {
+    const informado = card.querySelector('.fs-custo').value.trim();
+    const custo = informado === '' ? sustentoPadrao(card) : Math.max(0, num(informado));
+    const campo = el('pe-atual'), pe = num(campo.value);
+    const nome = card.querySelector('.feitico-nome').value || 'Feitiço';
+    if (custo > pe) return window.toast('!', 'Pontos de energia insuficientes');
+    campo.value = pe - custo;
+    window.toast(custo ? '−' + custo : '✓', `${nome} sustentado • PE: ${pe - custo}`);
+  }
+  // passa antes do tratamento original dos botões do feitiço
+  document.addEventListener('click', ev => {
+    const b = ev.target.closest('button[data-feit="rolar"], button.fs-gastar');
+    if (!b) return;
+    ev.stopPropagation();
+    const card = b.closest('.feitico-card');
+    if (b.classList.contains('fs-gastar')) sustentar(card); else rolarFeitico(card);
+    window.salvarFicha(true);
+  }, true);
+  ['input', 'change'].forEach(t => document.addEventListener(t, e => {
+    const card = e.target.closest?.('.feitico-card');
+    if (card) atualizarFeitico(card);
+  }));
+  const EXTRAS_FEIT = [['base', '.fs-base'], ['margem', '.fs-margem'], ['mult', '.fs-mult'], ['tipo', '.fs-tipo'], ['modo', '.fs-duracao'], ['sustento', '.fs-custo']];
+  const cartoesDoNivel = i => [...document.querySelectorAll(`#feiticos-nivel-${i} .feitico-card`)];
 
   /* ---------- índices do livro: habilidades, aptidões e itens ---------- */
   const MODOS = {
@@ -684,6 +801,11 @@
   .atq-base{font-size:11px;padding:5px;margin-bottom:4px;min-width:120px}
   .atq-total{display:block;font-size:11px;color:var(--good);font-weight:800;margin-top:3px}
   .fm-mais{margin-top:9px}
+  .fm-grade{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+  .fm-sust{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:8px;padding:9px;border:1px solid var(--line);border-radius:9px}
+  .fm-sust .fm-campo{width:110px}.fm-sust small{flex-basis:100%;color:var(--muted);font-size:11px}
+  .feitico-rolagem>.fm-campo,.feitico-rolagem>div{flex:1 1 130px}.feitico-rolagem{align-items:flex-start!important}.feitico-rolagem>button{margin-top:18px}
+  .fs-mult{margin-top:4px}
   .tabela-ataques td{vertical-align:top}
   .atq-mult{display:block;width:100%;margin-top:4px;font-size:12px;padding:5px}
   .atq-apagar{margin-left:5px;padding:6px 8px}
@@ -698,6 +820,11 @@
   document.querySelector('.tabela-ataques').after(mais);
 
   const listaHab = el('lista-habilidades');
+  document.querySelectorAll('.feitico-card').forEach(prepararFeitico);
+  envolver('adicionarFeitico', listaId => {
+    const cards = el(listaId).querySelectorAll('.feitico-card');
+    prepararFeitico(cards[cards.length - 1]);
+  });
   listaHab.before(barra('hab', '📚 Escolher do livro'));
   el('lista-aptidoes-amaldicoadas').before(barra('apt', '📚 Escolher do livro'));
   const tabelaInv = document.querySelector('.tabela-inventario');
