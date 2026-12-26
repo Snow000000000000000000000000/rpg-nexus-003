@@ -173,10 +173,17 @@ async function openSheet(id){
   $('sheetLabel').textContent=c.name+' · '+c.system+(ro?' · somente leitura':'');
   sheetStatus(ro?'Visão do mestre':localMode()?'Salvo neste navegador':'');
   $('sheetCampaignBtn').hidden=!c.campaign_id;
+  showRollTarget(ro?null:c.campaign_id);
   const frame=$('sheetFrame');
   frame.onload=()=>frame.contentWindow.postMessage({type:'nexus-theme',theme:document.body.classList.contains('light')?'light':'dark'},'*');
   frame.src=MODELS[model].file+'?character='+encodeURIComponent(id)+(ro?'&ro=1':'');
   navigate('sheet');
+}
+/* avisa na própria ficha se as rolagens estão indo para o mestre */
+function showRollTarget(campaignId){
+  let el=$('rollTarget');
+  if(!el){el=document.createElement('span');el.id='rollTarget';el.className='small muted';$('syncStatus').before(el)}
+  el.textContent=campaignId===null||localMode()?'':campaignId?'🎲 Rolagens vão para a mesa':'⚠ Ficha sem campanha: as rolagens não vão para o mestre';
 }
 function queueSave(sheet,data){
   const {id}=sheet, old=saving.get(id);clearTimeout(old?.timer);
@@ -192,7 +199,7 @@ async function runSave(id){
     job.sheet.base=time(now);
     if(!saving.has(id))localStorage.removeItem('nexus-pending-'+id);else localStorage.setItem('nexus-pending-'+id,job.sheet.base);
     sheetStatus(localMode()?'✓ Salvo neste navegador':'✓ Salvo na nuvem');
-  }catch(e){console.warn(e);sheetStatus('⚠ Sem nuvem agora — guardado neste aparelho')}
+  }catch(e){console.warn(e);sheetStatus('⚠ Não salvou na nuvem (guardado neste aparelho). Motivo: '+(e?.message||e))}
 }
 const flushSaves=()=>Promise.all([...saving.keys()].map(runSave));
 window.addEventListener('pagehide',flushSaves);
@@ -201,7 +208,8 @@ window.addEventListener('message',async e=>{
   if(!s||s.ro||e.source!==$('sheetFrame').contentWindow)return;
   if(e.data?.type==='nexus-sheet-save'&&e.data.key===s.key)queueSave(s,e.data.data);
   if(e.data?.type==='nexus-roll'&&s.campaign_id){
-    await db.insert('campaign_rolls',{campaign_id:s.campaign_id,character_id:s.id,who:s.name,label:String(e.data.label).slice(0,300),total:String(e.data.total).slice(0,40),secret:false});
+    try{await db.insert('campaign_rolls',{campaign_id:s.campaign_id,character_id:s.id,who:s.name,label:String(e.data.label).slice(0,300),total:String(e.data.total).slice(0,40),secret:false})}
+    catch(err){console.warn(err);notify('A rolagem não foi para a mesa: '+err.message,true)}
   }
 });
 
@@ -224,6 +232,13 @@ function onLive(table,row){
   }
   clearTimeout(liveTimer);liveTimer=setTimeout(refreshCampaign,350);
 }
+/* reforço: atualiza a mesa a cada 6 s, mesmo que o "ao vivo" do Supabase não esteja ativo */
+let polling=false;
+setInterval(async()=>{
+  if(polling||localMode()||!session||document.visibilityState!=='visible'||!['table','rolls','players'].includes(currentTab))return;
+  if(document.querySelector('.modal.open'))return;
+  polling=true;try{await refreshCampaign()}catch(e){console.warn(e)}finally{polling=false}
+},6000);
 window.addEventListener('storage',e=>{if(localMode()&&e.key?.startsWith('nexus-'))refreshCampaign()});
 
 /* ---------- Início ---------- */

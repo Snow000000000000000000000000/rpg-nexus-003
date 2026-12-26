@@ -42,7 +42,7 @@ async function openCampaign(id,tab){
   $('detailSystem').textContent=c.system+' · '+(STATUS[c.status]||STATUS.active);$('detailName').textContent=c.name;$('detailDescription').textContent=c.description||'Sem descrição.';
   const master=isMaster(c);$('masterActions').hidden=!master;$('leaveBtn').hidden=master;
   $('campaignTabs').innerHTML=tabsFor(master).map(([k,l])=>`<button data-act="tab" data-id="${k}">${l}</button>`).join('');
-  $('campaignTabContent').innerHTML='';
+  $('campaignTabContent').innerHTML='';$('campaignTabContent')._html=null;
   navigate('campaignDetail');await showTab(currentTab);
 }
 async function refreshCampaign(){
@@ -58,10 +58,21 @@ async function showTab(tab){
   const html=tab==='overview'?await viewOverview(c,master):tab==='table'?await viewTable(c,master):tab==='rolls'?await viewRolls(c,master):tab==='players'?await viewPlayers(c,master):tab==='settings'?await viewSettings(c,master):await viewAssets(c,master,tab);
   if(seq!==renderSeq||currentCampaign?.id!==c.id)return;
   const area=$('campaignTabContent'), keep={};
+  if(area._html===html)return; // nada mudou: não redesenha (evita piscar e perder a rolagem da lista)
+  area._html=html;
+  const logTop=area.querySelector('.log')?.scrollTop||0;
   area.querySelectorAll('[data-keep]').forEach(el=>keep[el.dataset.keep]=el.type==='checkbox'?el.checked:el.value);
   area.innerHTML=html;
   area.querySelectorAll('[data-keep]').forEach(el=>{const v=keep[el.dataset.keep];if(v===undefined)return;if(el.type==='checkbox')el.checked=v;else el.value=v});
+  const log=area.querySelector('.log');if(log)log.scrollTop=logTop;
+  filterRolls();
 }
+function filterRolls(){
+  const sel=$('rollWho');if(!sel)return;
+  if(![...sel.options].some(o=>o.value===sel.value))sel.value='';
+  document.querySelectorAll('#campaignTabContent .log-line[data-who]').forEach(l=>l.hidden=!!sel.value&&l.dataset.who!==sel.value);
+}
+document.addEventListener('change',e=>{if(e.target.id==='rollWho')filterRolls()});
 const assets=kind=>db.list('campaign_assets',kind?{campaign_id:currentCampaign.id,kind}:{campaign_id:currentCampaign.id});
 
 async function viewRolls(c, master) {
@@ -69,12 +80,16 @@ async function viewRolls(c, master) {
   const visible = master ? rolls : rolls.filter(r => !r.secret);
   return `
     <div class="toolbar">
-      <p class="desc">Todas as rolagens desta campanha (mais recentes primeiro).</p>
+      <p class="desc">Rolagens desta campanha, mais recentes primeiro.</p>
+      <select id="rollWho" data-keep="rollWho" aria-label="Filtrar por personagem" style="width:auto">
+        <option value="">Todos</option>
+        ${[...new Set(visible.map(r => r.who))].map(w => `<option value="${esc(w)}">${esc(w)}</option>`).join('')}
+      </select>
       ${master && rolls.length ? '<button class="secondary" data-act="clearrolls">Limpar histórico</button>' : ''}
     </div>
     <div class="log" style="max-height:none">
       ${visible.length ? visible.map(r => `
-        <div class="log-line" style="padding:10px 0;border-bottom:1px solid var(--line)">
+        <div class="log-line" data-who="${esc(r.who)}" style="padding:10px 0;border-bottom:1px solid var(--line)${/cr[íi]tic|💥/i.test(r.label+r.total) ? ';border-left:3px solid var(--accent);padding-left:10px' : ''}">
           <b class="total">${esc(r.total)}</b> 
           <b>${esc(r.who)}</b>
           ${r.secret ? ' 🔒' : ''}
@@ -288,7 +303,7 @@ async function viewSettings(c, master) {
       <p>As regras, fichas e referências se adaptam automaticamente a este sistema.</p>
       <div class="item-actions">
         <button class="primary" onclick="openRules()">Abrir regras deste sistema</button>
-        <button class="secondary" data-act="editcamp">Editar nome / descrição / status</button>
+        <button class="secondary" data-act="editcampaign">Editar nome / descrição / status</button>
       </div>
     </div>
     <div class="item">
