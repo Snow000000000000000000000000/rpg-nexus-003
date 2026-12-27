@@ -298,6 +298,24 @@ do $$ declare t text; begin
   end loop;
 end $$;
 
+-- Rolagens: o banco define o nome de quem rolou (o mestre pode rolar com o nome de NPCs)
+create or replace function public.nexus_roll_name() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is not null and not public.is_master(new.campaign_id) then
+    if not exists(select 1 from characters c where c.id = new.character_id and c.owner_id = auth.uid() and c.campaign_id = new.campaign_id) then
+      new.character_id := null;
+    end if;
+    new.who := coalesce(
+      (select name from characters where id = new.character_id),
+      (select username from profiles where id = auth.uid()), 'Jogador');
+    new.created_at := now();
+  end if;
+  return new;
+end $$;
+drop trigger if exists nexus_on_roll on public.campaign_rolls;
+create trigger nexus_on_roll before insert on public.campaign_rolls for each row execute function public.nexus_roll_name();
+
 -- Faz a API do Supabase enxergar as mudanças na hora
 notify pgrst, 'reload schema';
 select 'Banco pronto!' as resultado;

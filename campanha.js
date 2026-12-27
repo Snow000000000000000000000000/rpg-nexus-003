@@ -11,7 +11,7 @@ const KINDS={
   npc:{tab:'Ameaças e NPCs',icon:'♟',add:'＋ Adicionar',title:'NPC / ameaça',hint:'Vida e iniciativa para o combate. Ficam ocultos até você revelar.'},
   scene:{tab:'Mapa',icon:'🗺',add:'＋ Criar cena',title:'Cena',hint:''}
 };
-const tabsFor=master=>[['overview','Visão geral'],['table',master?'Escudo do Mestre':'Mesa'],['rolls','Histórico de Rolagens'],['discovery','Descobertas'],...(master?[['npc','Ameaças e NPCs']]:[['npc','NPCs']]),['homebrew','Homebrew'],['session','Sessões'],['handout','Documentos'],['note','Anotações'],['players','Jogadores'],...(master?[['settings','Configurações']]:[])];
+const tabsFor=master=>[['overview','Visão geral'],['table',master?'Escudo do Mestre':'Mesa'],['rolls','Histórico de Rolagens'],['scene','Mapa'],['discovery','Descobertas'],...(master?[['npc','Ameaças e NPCs']]:[['npc','NPCs']]),['homebrew','Homebrew'],['session','Sessões'],['handout','Documentos'],['note','Anotações'],['players','Jogadores'],...(master?[['settings','Configurações']]:[])];
 
 async function renderCampaigns(){
   const list=$('campaignList');
@@ -45,8 +45,9 @@ async function openCampaign(id,tab){
   $('campaignTabContent').innerHTML='';$('campaignTabContent')._html=null;
   navigate('campaignDetail');await showTab(currentTab);
 }
+let arrastando=false;
 async function refreshCampaign(){
-  if(!currentCampaign||!$('campaignDetail').classList.contains('active'))return;
+  if(arrastando||!currentCampaign||!$('campaignDetail').classList.contains('active'))return;
   // não apaga o que a pessoa está digitando
   if($('campaignTabContent').contains(document.activeElement)&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){clearTimeout(liveTimer);liveTimer=setTimeout(refreshCampaign,2000);return}
   if(!await db.one('campaigns',currentCampaign.id)){currentCampaign=null;navigate('campaigns');return}
@@ -55,7 +56,7 @@ async function refreshCampaign(){
 async function showTab(tab){
   const c=currentCampaign;if(!c)return;currentTab=tab;const seq=++renderSeq, master=isMaster(c);
   document.querySelectorAll('#campaignTabs button').forEach(b=>b.classList.toggle('active',b.dataset.id===tab));
-  const html=tab==='overview'?await viewOverview(c,master):tab==='table'?await viewTable(c,master):tab==='rolls'?await viewRolls(c,master):tab==='players'?await viewPlayers(c,master):tab==='settings'?await viewSettings(c,master):await viewAssets(c,master,tab);
+  const html=tab==='overview'?await viewOverview(c,master):tab==='table'?await viewTable(c,master):tab==='rolls'?await viewRolls(c,master):tab==='players'?await viewPlayers(c,master):tab==='settings'?await viewSettings(c,master):tab==='scene'?await viewScene(c,master):await viewAssets(c,master,tab);
   if(seq!==renderSeq||currentCampaign?.id!==c.id)return;
   const area=$('campaignTabContent'), keep={};
   if(area._html===html)return; // nada mudou: não redesenha (evita piscar e perder a rolagem da lista)
@@ -65,6 +66,7 @@ async function showTab(tab){
   area.innerHTML=html;
   area.querySelectorAll('[data-keep]').forEach(el=>{const v=keep[el.dataset.keep];if(v===undefined)return;if(el.type==='checkbox')el.checked=v;else el.value=v});
   const log=area.querySelector('.log');if(log)log.scrollTop=logTop;
+  if(tab==='scene')bindBoard(master);
   filterRolls();
 }
 function filterRolls(){
@@ -78,6 +80,7 @@ const assets=kind=>db.list('campaign_assets',kind?{campaign_id:currentCampaign.i
 async function viewRolls(c, master) {
   const rolls = await db.list('campaign_rolls', {campaign_id: c.id}, 200);
   const visible = master ? rolls : rolls.filter(r => !r.secret);
+  const selo = r => r.user_id && r.user_id === c.owner_id ? ' <span class="pill">Mestre</span>' : '';
   return `
     <div class="toolbar">
       <p class="desc">Rolagens desta campanha, mais recentes primeiro.</p>
@@ -91,7 +94,7 @@ async function viewRolls(c, master) {
       ${visible.length ? visible.map(r => `
         <div class="log-line" data-who="${esc(r.who)}" style="padding:10px 0;border-bottom:1px solid var(--line)${/cr[íi]tic|💥/i.test(r.label+r.total) ? ';border-left:3px solid var(--accent);padding-left:10px' : ''}">
           <b class="total">${esc(r.total)}</b> 
-          <b>${esc(r.who)}</b>
+          <b>${esc(r.who)}</b>${selo(r)}
           ${r.secret ? ' 🔒' : ''}
           <span class="small muted">${new Date(r.created_at).toLocaleString('pt-BR')}</span>
           <br>${esc(r.label)}
@@ -186,7 +189,7 @@ async function viewTable(c,master){
   <div class="item"><span class="meta">ROLAGENS DA MESA</span>
    <div class="inline"><input data-keep="expr" id="expr" placeholder="1d20+5"><input data-keep="elabel" id="elabel" placeholder="Para quê?"><button class="primary" data-act="roll">Rolar</button></div>
    ${master?'<label class="check"><input type="checkbox" data-keep="secret" id="secret"> Rolagem secreta (só você vê)</label>':''}
-   <div class="log">${rolls.map(r=>`<div class="log-line"><b class="total">${esc(r.total)}</b> <b>${esc(r.who)}</b>${r.secret?' 🔒':''}<br>${esc(r.label)}</div>`).join('')||'<p class="small muted">As rolagens das fichas aparecem aqui.</p>'}</div>
+   <div class="log">${rolls.map(r=>`<div class="log-line"><b class="total">${esc(r.total)}</b> <b>${esc(r.who)}</b>${r.user_id&&r.user_id===c.owner_id?' <span class="pill">Mestre</span>':''}${r.secret?' 🔒':''}<br>${esc(r.label)}</div>`).join('')||'<p class="small muted">As rolagens das fichas aparecem aqui.</p>'}</div>
    ${master&&rolls.length?'<button class="secondary" data-act="clearrolls">Limpar histórico</button>':''}</div></div>`;
 }
 function rollExpr(x){
@@ -273,16 +276,18 @@ async function viewScene(c,master){
   const [scenes,state]=await Promise.all([assets('scene'),db.getState(c.id)]);
   const list=scenes.filter(s=>master||s.visible), scene=list.find(s=>s.id===state.scene)||list[0];
   const image=safeUrl(scene?.data?.image).replace(/["\\()\s]/g,encodeURIComponent);
-  return `${master?'<div class="toolbar"><button class="primary" data-act="newasset" data-id="scene">＋ Criar cena</button><button class="secondary" data-act="token">＋ Token</button><button class="secondary" data-act="cleartokens">Limpar tokens</button></div>':''}
+  const dica=master?'<p class="small muted">Arraste os tokens para mover; todos da mesa veem. Os jogadores só veem as cenas reveladas.</p>':'';
+  return `${dica}${master?'<div class="toolbar"><button class="primary" data-act="newasset" data-id="scene">＋ Criar cena</button><button class="secondary" data-act="token">＋ Token</button><button class="secondary" data-act="cleartokens">Limpar tokens</button></div>':''}
   <div class="board" id="virtualBoard" ${image?`style="background-image:linear-gradient(#08061455,#08061455),url(&quot;${esc(image)}&quot;)"`:''}>${(state.tokens||[]).map(t=>`<div class="token" data-id="${esc(t.id)}" style="left:${num(t.x)}%;top:${num(t.y)}%"><div class="avatar">${esc((t.name||'?')[0].toUpperCase())}</div><span>${esc(t.name)}</span></div>`).join('')}</div>
   <div class="item" style="margin-top:14px"><h3>${esc(scene?.title||'Sem cena')}</h3>${list.map(s=>`<div class="asset-row"><div class="asset-body"><strong>${esc(s.title)}</strong><p>${esc(s.body)}</p></div>${master?`<div class="asset-tools"><button class="mini" data-act="usescene" data-id="${esc(s.id)}">Usar</button><button class="mini" data-act="reveal" data-id="${esc(s.id)}">${s.visible?'Ocultar':'Revelar'}</button><button class="mini" data-act="editasset" data-id="${esc(s.id)}">Editar</button><button class="mini" data-act="delasset" data-id="${esc(s.id)}">×</button></div>`:''}</div>`).join('')||'<p>Nenhuma cena disponível.</p>'}</div>`;
 }
 function bindBoard(master){
   if(!master)return;const board=$('virtualBoard');
   board.querySelectorAll('.token').forEach(el=>el.onpointerdown=e=>{
-    el.setPointerCapture(e.pointerId);let pos=null;
+    el.setPointerCapture(e.pointerId);let pos=null;arrastando=true;
+    el.onpointercancel=()=>{arrastando=false;el.onpointermove=el.onpointerup=null};
     el.onpointermove=ev=>{const r=board.getBoundingClientRect();pos={x:Math.max(0,Math.min(94,(ev.clientX-r.left)/r.width*100)),y:Math.max(0,Math.min(84,(ev.clientY-r.top)/r.height*100))};el.style.left=pos.x+'%';el.style.top=pos.y+'%'};
-    el.onpointerup=()=>{el.onpointermove=el.onpointerup=null;if(pos)editState(s=>{s.tokens=(s.tokens||[]).map(t=>t.id===el.dataset.id?{...t,...pos}:t)})};
+    el.onpointerup=()=>{arrastando=false;el.onpointermove=el.onpointerup=null;if(pos)editState(s=>{s.tokens=(s.tokens||[]).map(t=>t.id===el.dataset.id?{...t,...pos}:t)})};
   });
 }
 function addToken(){const name=prompt('Nome do token:')?.trim();if(name)editState(s=>{s.tokens=[...(s.tokens||[]),{id:idgen(),name,x:10+Math.random()*65,y:12+Math.random()*65}]})}
@@ -326,9 +331,20 @@ async function viewSettings(c, master) {
   `;
 }
 
+async function listInvites(c){
+  const {data,error}=await sb.from('campaign_invites').select('*').eq('campaign_id',c.id);if(error)throw new Error(error.message);
+  return (data||[]).filter(i=>new Date(i.expires_at)>new Date()&&i.uses<i.max_uses);
+}
+async function revokeInvite(token){
+  if(!confirm('Cancelar este convite? Quem ainda não entrou não vai conseguir usar o link.'))return;
+  const {error}=await sb.from('campaign_invites').delete().eq('token',token);if(error)throw new Error(error.message);
+  notify('Convite cancelado.');await showTab(currentTab);
+}
 async function viewPlayers(c,master){
   const party=await partyData(c);
-  return `${localMode()?'<div class="notice">No modo local não há jogadores em outros aparelhos. Configure a nuvem para convidar o grupo.</div>':''}${master?'<div class="toolbar"><button class="primary" data-act="invite">＋ Convidar jogador</button></div>':''}<div class="item-grid">${party.map(p=>`<div class="item"><span class="meta">${p.role==='owner'?'MESTRE':'JOGADOR'}</span><h3>${esc(p.username)}</h3><p>${esc(p.characters||'Sem personagem escolhido')}</p>${master&&p.role!=='owner'?`<button class="danger-btn" data-act="kick" data-id="${esc(p.user_id)}">Remover</button>`:''}</div>`).join('')}</div>`;
+  const invites=master&&!localMode()?await listInvites(c):[];
+  const convites=!invites.length?'':`<h3 class="block-title" style="margin-top:18px">Convites ativos</h3><div class="item">${invites.map(i=>`<div class="asset-row"><div class="asset-body"><strong>Link terminado em ${esc(String(i.token).slice(-6))}</strong><p>Vale até ${fmt(i.expires_at)} · usado ${i.uses} de ${i.max_uses}</p></div><button class="danger-btn" data-act="revoke" data-id="${esc(i.token)}">Cancelar convite</button></div>`).join('')}</div>`;
+  return `${localMode()?'<div class="notice">No modo local não há jogadores em outros aparelhos. Configure a nuvem para convidar o grupo.</div>':''}${master?'<div class="toolbar"><button class="primary" data-act="invite">＋ Convidar jogador</button></div>':''}<div class="item-grid">${party.map(p=>`<div class="item"><span class="meta">${p.role==='owner'?'MESTRE':'JOGADOR'}</span><h3>${esc(p.username)}</h3><p>${esc(p.characters||'Sem personagem escolhido')}</p>${master&&p.role!=='owner'?`<button class="danger-btn" data-act="kick" data-id="${esc(p.user_id)}">Remover</button>`:''}</div>`).join('')}</div>${convites}`;
 }
 async function removeMember(userId,self){
   if(!confirm(self?'Sair desta campanha? Seus personagens continuam salvos.':'Remover este jogador da campanha?'))return;
@@ -347,6 +363,7 @@ async function invite(){
   if(localMode()){url.searchParams.set('convite',currentCampaign.id);$('inviteHint').textContent='Modo local: este link só funciona neste navegador. Configure a nuvem para convidar o grupo.'}
   else{const i=await db.insert('campaign_invites',{campaign_id:currentCampaign.id});url.searchParams.set('convite',i.token);$('inviteHint').textContent='Válido por 14 dias, para até 20 pessoas. Elas entram com a conta Google.'}
   $('inviteLink').value=url.href;openModal('inviteModal');
+  if(currentTab==='players')await showTab('players');
 }
 async function copyInvite(){try{await navigator.clipboard.writeText($('inviteLink').value)}catch{$('inviteLink').select();document.execCommand('copy')}notify('Link copiado!')}
 async function checkInvite(){
@@ -395,6 +412,7 @@ document.addEventListener('click',async e=>{
     case 'token':return addToken();
     case 'cleartokens':if(confirm('Remover todos os tokens?'))return editState(s=>{s.tokens=[]});return;
     case 'invite':return invite();
+    case 'revoke':return revokeInvite(id);
     case 'kick':return removeMember(id,false);
     case 'leave':return removeMember(uid(),true);
     case 'editcampaign':return openCampaignModal(currentCampaign);

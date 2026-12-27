@@ -55,6 +55,13 @@ const db={
     const rows=check(await sb.from(table).update(patch).eq('id',id).select('id'));
     if(!rows?.length)throw new Error('Não foi possível salvar: registro não encontrado ou sem permissão.');
   },
+  /* só grava se a ficha na nuvem ainda for a que este aparelho conhece; devolve a nova data ou null */
+  async saveSheet(id,patch,conhecido){
+    let q=sb.from('characters').update(patch).eq('id',id);
+    if(conhecido)q=q.eq('updated_at',conhecido);
+    return check(await q.select('updated_at'))?.[0]?.updated_at||null;
+  },
+  async sheet(id,cols='updated_at,sheet_data'){return check(await sb.from('characters').select(cols).eq('id',id).maybeSingle())},
   async remove(table,id){
     if(localMode()){putLocal(LOCAL_KEYS[table],getLocal(LOCAL_KEYS[table]).filter(r=>r.id!==id));return}
     check(await sb.from(table).delete().eq('id',id));

@@ -61,6 +61,7 @@ body.nexus-light input,body.nexus-light select,body.nexus-light textarea{backgro
 body.nexus-light td{border-color:#e8e2f1!important}
 body.nexus-light .rb{background:#eee8fa!important;color:#5935a8!important;border-color:#d8c9f5!important}
 body.nexus-light .tab.on{color:#fff!important}
+@media(max-width:600px){table{width:100%}table th,table td{padding-left:2px!important;padding-right:2px!important;letter-spacing:0}table th{font-size:9px;overflow-wrap:anywhere}table input{min-width:0;padding-left:4px;padding-right:2px}td:has(>#sk),#sk input{width:46px!important}#sk td:first-child{font-size:12px;overflow-wrap:anywhere}#sk td:nth-child(2){font-size:10px;white-space:nowrap}#sk td .rb{padding-left:6px;padding-right:6px}}
 </style></head><body>
 <header><div><div class="eyebrow">RPG • ELOS &amp; ENERGIA NEURAL</div><h1>VALE OCULTO</h1><div class="sub">Ficha de personagem • salva automaticamente neste navegador</div></div><div class="actions"><button onclick="save(true)">Salvar</button><button onclick="exportData()">Exportar JSON</button><button onclick="$('#importFile').click()">Importar</button><button onclick="window.print()">Imprimir / PDF</button><button class="x" onclick="resetAll()">Nova ficha</button><input id="importFile" type="file" accept=".json,application/json" hidden onchange="importData(event)"></div></header>
 <main>
