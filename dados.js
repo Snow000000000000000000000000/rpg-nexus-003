@@ -12,7 +12,7 @@ const uid=()=>session?.user?.id||null;
 const canUse=()=>localMode()||!!session;
 const isMaster=c=>localMode()||c?.owner_id===uid();
 
-const LOCAL_KEYS={campaigns:'nexus-campaigns',characters:'nexus-characters',campaign_assets:'nexus-assets',campaign_rolls:'nexus-rolls'};
+const LOCAL_KEYS={campaigns:'nexus-campaigns',characters:'nexus-characters',campaign_assets:'nexus-assets',campaign_rolls:'nexus-rolls',campaign_messages:'nexus-chat'};
 const stamp=r=>r.created_at||r.created||'';
 const check=({data,error})=>{if(error)throw new Error(error.message);return data};
 
@@ -46,7 +46,7 @@ const db={
   async insert(table,row){
     if(localMode()){
       const all=getLocal(LOCAL_KEYS[table]), novo={id:idgen(),created_at:new Date().toISOString(),...row};
-      all.unshift(novo);putLocal(LOCAL_KEYS[table],table==='campaign_rolls'?all.slice(0,200):all);return novo;
+      all.unshift(novo);putLocal(LOCAL_KEYS[table],table==='campaign_rolls'||table==='campaign_messages'?all.slice(0,200):all);return novo;
     }
     return check(await sb.from(table).insert(row).select().single());
   },
@@ -69,6 +69,18 @@ const db={
   async clearRolls(cid){
     if(localMode())putLocal('nexus-rolls',getLocal('nexus-rolls').filter(r=>r.campaign_id!==cid));
     else check(await sb.from('campaign_rolls').delete().eq('campaign_id',cid));
+  },
+  /* mensagens do chat em ordem; com "depois", só as novas (com folga de 5 s para não perder nenhuma) */
+  async messages(cid,depois){
+    const desde=depois?new Date(new Date(depois).getTime()-5000).toISOString():'';
+    if(localMode())return getLocal('nexus-chat').filter(m=>m.campaign_id===cid&&(!desde||m.created_at>desde)).slice(0,80).reverse();
+    let q=sb.from('campaign_messages').select('*').eq('campaign_id',cid);
+    if(desde)q=q.gt('created_at',desde);
+    return (check(await q.order('created_at',{ascending:false}).limit(80))||[]).reverse();
+  },
+  async clearChat(cid){
+    if(localMode())putLocal('nexus-chat',getLocal('nexus-chat').filter(m=>m.campaign_id!==cid));
+    else check(await sb.from('campaign_messages').delete().eq('campaign_id',cid));
   },
   async getState(cid){
     if(localMode())return getLocal('nexus-state',{})[cid]||{tokens:getLocal('nexus-tokens').filter(t=>t.campaign_id===cid)};

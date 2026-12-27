@@ -16,20 +16,14 @@ function navigate(id){
   if(id==='campaigns')renderCampaigns();
   if(id==='characters')renderCharacters();
   if(id==='home')renderHome();
+  if(id==='profile')renderProfile();
 }
-function setTheme(m){
-  document.body.classList.toggle('light',m==='light');
-  $('lightBtn').classList.toggle('active',m==='light');$('darkBtn').classList.toggle('active',m!=='light');
-  localStorage.setItem('nexus-theme',m);
-  $('sheetFrame').contentWindow?.postMessage({type:'nexus-theme',theme:m},'*');
-}
-
 /* ---------- Conta ---------- */
-const userName=()=>{const m=session?.user?.user_metadata||{};return session?(m.username||m.full_name||m.name||'Jogador'):getLocal('nexus-local-user','')};
+const userName=()=>{if(profile?.username)return profile.username;const m=session?.user?.user_metadata||{};return session?(m.username||m.full_name||m.name||'Jogador'):getLocal('nexus-local-user','')};
 function updateAccountUI(){
   $('setupBanner').hidden=!localMode();
   $('accountBtn').textContent=session?'Minha conta':'Entrar';
-  $('userChip').textContent=session?userName():userName()?'Local: '+userName():'';
+  paintChip();
   $('connectionStatus').textContent=localMode()?'● Modo local — os dados ficam só neste navegador. Configure o config.js para contas e nuvem.':session?'● Conectado. Seus dados são salvos na nuvem.':'● Entre com sua conta Google para salvar na nuvem.';
   $('connectionStatus').className='status '+(session?'online':'offline');
 }
@@ -54,7 +48,7 @@ async function loginGoogle(){
 async function submitAuth(){
   const u=$('authUsername').value.trim(),p=$('authPassword').value;
   if(!/^[a-zA-Z0-9._-]{3,24}$/.test(u)){$('authMessage').textContent='Use de 3 a 24 caracteres: letras, números, ponto, hífen ou sublinhado.';return}
-  if(localMode()){putLocal('nexus-local-user',u);closeModal('accountModal');updateAccountUI();notify('Perfil local ativado neste navegador.');return}
+  if(localMode()){putLocal('nexus-local-user',u);profile={...profile,username:u};putLocal('nexus-profile',profile);closeModal('accountModal');updateAccountUI();notify('Perfil local ativado neste navegador.');return}
   if(p.length<8){$('authMessage').textContent='A senha precisa ter pelo menos 8 caracteres.';return}
   if(authMode==='signup'&&!confirm('Conta por nome de usuário não permite recuperar a senha se você esquecer. O login com Google permite.\n\nCriar a conta mesmo assim?'))return;
   const cred={email:u.toLowerCase()+'@users.rpgnexus.app',password:p};
@@ -74,11 +68,12 @@ async function logout(){
   await sb.auth.signOut();closeModal('accountModal');
 }
 async function onUser(s){
-  const changed=uid()!==(s?.user?.id||null);session=s;updateAccountUI();
+  const changed=uid()!==(s?.user?.id||null);session=s;if(changed){profile=null;profilesCache.cid=''}updateAccountUI();
   if(!changed)return;
   activeSheet=null;$('sheetFrame').src='about:blank';currentCampaign=null;
   if(session)closeModal('accountModal');
-  subscribeLive();navigate('home');await sendPending();await checkLocalData();await checkInvite();
+  await loadProfile();updateAccountUI();
+  subscribeLive();navigate($('profile').classList.contains('active')?'profile':'home');await sendPending();await checkLocalData();await checkInvite();
 }
 
 /* ---------- Dados criados antes do login ---------- */
@@ -300,7 +295,6 @@ async function openSheet(id){
   $('sheetCampaignBtn').hidden=!c.campaign_id;
   showRollTarget(ro?null:c.campaign_id);
   const frame=$('sheetFrame');
-  frame.onload=()=>frame.contentWindow.postMessage({type:'nexus-theme',theme:document.body.classList.contains('light')?'light':'dark'},'*');
   frame.src=MODELS[model].file+'?character='+encodeURIComponent(id)+(ro?'&ro=1':'');
   navigate('sheet');
   if(useLocal&&!localMode())queueSave(activeSheet,{...data}); // tenta enviar o que ficou para trás
@@ -354,19 +348,20 @@ function subscribeLive(){
   if(channel){sb.removeChannel(channel);channel=null}
   if(!session)return;
   channel=sb.channel('nexus-'+uid());
-  for(const table of ['characters','campaign_rolls','campaign_state','campaign_assets','campaign_members'])
+  for(const table of ['characters','campaign_rolls','campaign_state','campaign_assets','campaign_members','campaign_messages'])
     channel.on('postgres_changes',{event:'*',schema:'public',table},p=>onLive(table,p.new||{}));
   channel.subscribe();
 }
 function onLive(table,row){
   const s=activeSheet;
+  if(table==='campaign_messages'){if(currentTab==='chat')pullChat();return}
   if(table==='characters'&&s&&row.id===s.id)conferirFicha();
   clearTimeout(liveTimer);liveTimer=setTimeout(refreshCampaign,350);
 }
 /* reforço: atualiza a mesa a cada 6 s, mesmo que o "ao vivo" do Supabase não esteja ativo */
 let polling=false;
 setInterval(async()=>{
-  if(polling||localMode()||!session||document.visibilityState!=='visible'||!['table','rolls','players','scene'].includes(currentTab))return;
+  if(polling||localMode()||!session||document.visibilityState!=='visible'||!currentCampaign||!$('campaignDetail').classList.contains('active'))return;
   if(document.querySelector('.modal.open'))return;
   polling=true;try{await refreshCampaign()}catch(e){console.warn(e)}finally{polling=false}
 },6000);
@@ -382,8 +377,6 @@ async function renderHome(){
 
 /* ---------- Partida ---------- */
 async function init(){
-  setTheme(localStorage.getItem('nexus-theme')||'dark');
-  $('lightBtn').onclick=()=>setTheme('light');$('darkBtn').onclick=()=>setTheme('dark');
   document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m&&m.id!=='joinModal')m.classList.remove('open')}));
   $('characterForm').addEventListener('submit',createCharacter);
   bindCampaignForms();renderRules('');
@@ -400,7 +393,7 @@ async function init(){
     sb.auth.onAuthStateChange((_e,s)=>setTimeout(()=>onUser(s),0));
     subscribeLive();
   }
-  updateAccountUI();
+  await loadProfile();updateAccountUI();
   if(authError){openAccount();$('authMessage').textContent='Falha no login: '+authError}
   await sendPending();await renderHome();await checkLocalData();await checkInvite();
 }
