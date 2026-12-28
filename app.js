@@ -108,6 +108,7 @@ async function importLocal(){
 let newCharCampaign='';
 async function openCharacterModal(campaign=null){
   if(!canUse()){openAccount();return}
+  if(campaign?.system===OP_SYSTEM)return notify('A ficha de Ordem Paranormal ainda está em construção.');
   newCharCampaign=campaign?.id||'';
   $('characterForm').reset();
   chooseModel(campaign?.system===MODELS.fm.system?'fm':'vale');

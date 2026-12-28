@@ -41,6 +41,7 @@ function openRules(){
   const s=sistemaNaTela()||'';
   if(s===MODELS.fm.system)return openFMRules();
   if(s===MODELS.vale.system)return openValeRules();
+  if(s===OP_SYSTEM)return openOPBooks();
   if(s)return notify('Esta campanha usa sistema próprio: coloque as regras na aba Documentos.');
   openModal('chooseRulesModal');
 }
