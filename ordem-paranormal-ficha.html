@@ -772,13 +772,13 @@ const at={s:'FOR',a:'AGI',i:'INT',n:''}[g('forca')||(corpo?'s':'n')],forca=at?A(
 const extra=[...fontes('extraDice'),...(corpo?fontes('meleeDice'):[]),...w.extra],mdice=w.mdice;
 const margem=[...fontes('allMargin'),...(corpo?fontes('meleeMargin'):[]),...w.margem];
 const mult=[...fontes('allMult'),...(corpo?fontes('meleeMult'):[]),...w.mult];
-let m=+g('margem')||20;if(w.dobra)m=21-2*(21-m);
-const lim=Math.max(2,m-total(margem)),mm=(+g('mult')||2)+total(mult);
+let m=g('margem')===''?20:+g('margem')||0;if(w.dobra)m=21-2*(21-m);
+const lim=Math.max(0,m-total(margem)),mm=(+g('mult')||2)+total(mult);
 return{per,s,hit,dano,forca,atNome,extra,mdice,margem,mult,lim,mm,w,base:maisDado(g('dano'),w.mais),bHit:s.b+total(hit)}}
 ataca=function(r){const g=k=>r.querySelector(`[data-f="${k}"]`)?.value||'',c=calcAtaque(g),t=teste(c.s.a,c.bHit,c.s.dd),crit=t.dado>=c.lim,mult=crit?c.mm:1;
-const a=dados(c.base,mult),md=dados(ativas(c.mdice).map(y=>y.v).join(' '),mult),x=dados(ativas(c.extra).map(y=>y.v).join(' ')),fix=total(c.dano)+(+g('bonus')||0)+c.forca,el=c.w.el||g('el');
-const rol=[...a.r,...md.r,...x.r],dano=a.t+md.t+x.t+fix;
-mostra(t.total,`${g('nome')||'Ataque'}${crit?' • CRÍTICO x'+mult+' se acertar':''}`,`Acerto: ${t.total} ← ${t.txt} | Dano${el?' de '+el:''}: ${dano} ← [${rol.join(', ')||'sem dados'}] ${fix<0?'−':'+'} ${Math.abs(fix)}`,true,el)};
+const a=dados(c.base),md=dados(ativas(c.mdice).map(y=>y.v).join(' ')),x=dados(ativas(c.extra).map(y=>y.v).join(' ')),fix=total(c.dano)+(+g('bonus')||0)+c.forca,el=c.w.el||g('el');
+const rol=[...a.r,...md.r,...x.r],dano=(a.t+md.t+x.t+fix)*mult;
+mostra(t.total,`${g('nome')||'Ataque'}${crit?' • CRÍTICO x'+mult+' se acertar':''}`,`Acerto: ${t.total} ← ${t.txt} | Dano${el?' de '+el:''}: ${dano} ← [${rol.join(', ')||'sem dados'}] ${fix<0?'−':'+'} ${Math.abs(fix)}${mult>1?` = ${a.t+md.t+x.t+fix} × ${mult}`:''}`,true,el);$('#rt').innerHTML=`<span class="pl"><small>Acerto</small>${t.total}</span><span class="sep">/</span><span class="pl"><small>Dano</small>${dano}</span>`};
 const mostraBase=mostra;
 mostra=function(tot,titulo,txt,envia,el){mostraBase(tot,titulo,txt,envia);$('#res').style.borderColor=ELC[el]||'';$('#rt').style.color=ELC[el]||''};
 /* ===== rituais ===== */
@@ -971,7 +971,7 @@ const opt=(l,v)=>l.map(o=>{const[a,b]=o.split('|');return`<option value="${esc(a
 const campo=(k,rot,html,para)=>`<div class="fc"${para?` data-for="${para}"`:''}><label>${rot}</label>${html}</div>`;
 const inp=(k,extra='',ph='')=>`<input data-f="${k}" ${extra} placeholder="${ph}">`,sel=(k,l)=>`<select data-f="${k}">${opt(l)}</select>`,oc=k=>`<input type="hidden" data-f="${k}">`;
 const ELOP=['|Sem elemento','Sangue','Morte','Conhecimento','Energia','Medo'];
-const armaCampos=para=>campo('per','Perícia de acerto',sel('per',['Luta','Pontaria']),para)+campo('dano','Dano',inp('dano','','1d8'),para)+campo('bonus','Bônus de dano',inp('bonus','type="number"','0'),para)+campo('forca','Atributo no dano',sel('forca',['s|Soma Força','a|Soma Agilidade','i|Soma Intelecto','n|Sem soma']),para)+campo('margem','Crítico em',inp('margem','type="number" min="2" max="20"','20'),para)+campo('mult','Multiplicador',sel('mult',['2|x2','3|x3','4|x4','5|x5']),para)+campo('alc','Alcance',inp('alc'),para);
+const armaCampos=para=>campo('per','Perícia de acerto',sel('per',['Luta','Pontaria']),para)+campo('dano','Dano',inp('dano','','1d8'),para)+campo('bonus','Bônus de dano',inp('bonus','type="number"','0'),para)+campo('forca','Atributo no dano',sel('forca',['s|Soma Força','a|Soma Agilidade','i|Soma Intelecto','n|Sem soma']),para)+campo('margem','Crítico em',inp('margem','type="number" min="0" max="20"','20'),para)+campo('mult','Multiplicador',sel('mult',['2|x2','3|x3','4|x4','5|x5']),para)+campo('alc','Alcance',inp('alc'),para);
 function cartaoAtk(v){const d=document.createElement('div');d.className='ri atkc';
 d.innerHTML=oc('uid')+`<div class="fgrid">`+campo('nome','Arma / ataque',inp('nome'))+armaCampos()+campo('el','Elemento',sel('el',ELOP))+`</div><div class="atk-s"></div><div class="acoes"><button type="button" class="rb" data-atk>🎲 Atacar</button><span class="lig"></span><button type="button" class="x" data-del aria-label="Remover">× Remover</button></div>`;
 return d}
@@ -1171,4 +1171,6 @@ $('#bn').onclick=()=>{if(confirm('Apagar a ficha atual e começar uma nova? Expo
 if(RO)['bs','bi','bn'].forEach(i=>$('#'+i).hidden=true);
 })();
 </script>
+<style>#rt:has(.pl){display:flex;align-items:flex-end;gap:14px;line-height:1.1;margin-bottom:4px}
+#rt .pl{display:flex;flex-direction:column;align-items:center;font-size:36px!important;font-weight:800;color:inherit}#rt .sep{font-size:34px!important}#rt small{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted,#999)}#rt .sep{opacity:.45}</style>
 </body></html>
