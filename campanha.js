@@ -133,7 +133,7 @@ const num=v=>Number(v)||0;
 function vitals(c){
   const d=c.sheet_data||{};
   if(modelOf(c)==='vale'){
-    const bonus=d.semElo?4:0, attr=k=>num(d['a_'+k])+bonus, pnMax=80+10*(attr('VIG')+attr('SAB')), vidaMax=num(d.vidaMax)||150;
+    const bonus=d.semElo?4:0, attr=k=>num(d['a_'+k])+bonus, pnMax=80+10*(attr('VIG')+attr('SAB')), vidaMax=(d.semElo?180:150)+10*attr('SAB');
     return {hp:['vidaAt',num(d.vidaAt??vidaMax),vidaMax,'Vida'],en:['pnAt',num(d.pnAt??pnMax),pnMax,'P/N'],def:14+attr('SAB')};
   }
   if(modelOf(c)==='op'){const e=d.ef||{},atual=(k,m)=>d[k]===undefined||d[k]===''?m:num(d[k]),pv=num(d.pvMax||e.pvMax),pe=num(d.peMax||e.peMax);

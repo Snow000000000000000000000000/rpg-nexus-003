@@ -74,7 +74,7 @@ body.nexus-light .tab.on{color:#fff!important}
 <div class="info" id="info"></div></div>
 
 <div class="card s4"><h2>Vida e energia</h2>
-<div class="f"><div><label>Vida máx.</label><input type="number" data-k="vidaMax"></div><div><label>Vida atual</label><input type="number" data-k="vidaAt"></div>
+<div class="f"><div><label title="150 (180 sem elo) + Sabedoria × 10">Vida máx. (auto)</label><input type="number" data-k="vidaMax" readonly></div><div><label>Vida atual</label><input type="number" data-k="vidaAt"></div>
 <div class="stat"><label>P/N máx.</label><b id="pnMax">0</b></div><div><label>P/N atual</label><input type="number" data-k="pnAt"></div>
 <div class="stat"><label>Defesa</label><b id="def">0</b></div><div class="stat"><label>Iniciativa</label><b id="ini">0</b></div><div class="stat"><label>Corpo a corpo</label><b id="cac">0</b></div></div>
 <div class="row" style="display:flex;gap:7px;margin-top:10px"><button class="rb" data-a="ini">🎲 Iniciativa</button><button class="rb" data-a="cac">🎲 Corpo a corpo</button></div></div>
@@ -83,7 +83,7 @@ body.nexus-light .tab.on{color:#fff!important}
 <div class="f" id="attrs"></div><div class="hint">“Valor” já conta o +4 de quem não tem elo. Defesa = 14 + Sabedoria. P/N máx. = 80 + 10 × (Vigor + Sabedoria).</div></div>
 
 <div class="card s7"><h2>Perícias <span class="hint" style="margin:0;text-transform:none;letter-spacing:0">Distribuídos <b id="sd">0</b> • Restantes <b id="sr">13</b> (de 13)</span></h2>
-<table><thead><tr><th>Perícia</th><th>Atr.</th><th>Pontos</th><th>Bônus</th><th>Total</th><th></th></tr></thead><tbody id="sk"></tbody></table>
+<table><thead><tr><th>Perícia</th><th>Atr.</th><th>Pontos</th><th>Bônus</th><th>Total</th><th>Fora</th><th>Dentro</th></tr></thead><tbody id="sk"></tbody></table>
 <div class="hint">Total = atributo + pontos + bônus (origem, classe, cargo). O botão rola d20 + total.</div></div>
 
 <div class="card s5"><h2>Reconciliação (P/N)</h2>
@@ -138,7 +138,7 @@ const DEF={vidaMax:150};
 const opt=(o,ph)=>`<option value="">${ph}</option>`+Object.keys(o).map(k=>`<option>${k}</option>`).join("");
 $("#origem").innerHTML=opt(ORI,"— Origem —");$("#classe").innerHTML=opt(CLS,"— Classe —");$("#cargo").innerHTML=opt(CRG,"— Cargo —");
 $("#attrs").innerHTML=AT.map(([c,n])=>`<div class="stat"><label>${n}</label><input type="number" min="0" data-k="a_${c}" value="0"><div class="hint" style="margin:4px 0 0">Valor: <b id="e_${c}">0</b></div></div>`).join("");
-$("#sk").innerHTML=SK.map(([n,a],i)=>`<tr><td>${n}</td><td>${a}</td><td><input type="number" min="0" data-k="s_${i}" value="0"></td><td><input type="number" data-k="b_${i}" value="0"></td><td class="t" id="t_${i}">0</td><td><button class="rb" data-a="sk" data-i="${i}">🎲</button></td></tr>`).join("");
+$("#sk").innerHTML=SK.map(([n,a],i)=>`<tr><td>${n}</td><td>${a}</td><td><input type="number" min="0" data-k="s_${i}" value="0"></td><td><input type="number" data-k="b_${i}" value="0"></td><td class="t" id="t_${i}">0</td><td><button class="rb" data-a="skf" data-i="${i}" aria-label="${n} fora do combate">🎲</button></td><td><button class="rb" data-a="sk" data-i="${i}" aria-label="${n} dentro do combate">🎲</button></td></tr>`).join("");
 $("#items").innerHTML=[1,2,3,4].map(i=>`<div class="it"><input data-k="item${i}" list="itl" placeholder="Item ${i}"><textarea data-k="itemd${i}" placeholder="Descrição / efeito do item" style="min-height:52px;margin-top:5px"></textarea></div>`).join("");
 $("#wp").innerHTML=Object.keys(WP).map(k=>`<option value="${k}">`).join("");
 const TPL={atk:`<input data-f="n" list="wp" placeholder="Arma / ataque"><input class="n" data-f="a" placeholder="Acerto 1d20+10" title="Dado de acerto"><input class="n" data-f="d" placeholder="Dano 3d10" title="Dado de dano"><button class="rb" data-a="atq">🎲 Atacar</button><button class="x" data-a="del">×</button>`,
@@ -148,6 +148,7 @@ function grow(e){if(e.scrollHeight>e.clientHeight+1)e.style.height=e.scrollHeigh
 const E=c=>(+$(`[data-k="a_${c}"]`).value||0)+($("#semElo").checked?4:0),V=k=>+$(`[data-k="${k}"]`).value||0;
 function calc(){let pd=0;AT.forEach(([c])=>{pd+=V("a_"+c);$("#e_"+c).textContent=E(c)});$("#pd").textContent=pd;const pr=$("#pr");pr.textContent=30-pd;pr.classList.toggle("bad",pd>30);
  $("#ini").textContent=5+E("AGI");$("#cac").textContent=5+E("FOR");$("#def").textContent=14+E("SAB");$("#pnMax").textContent=80+10*(E("VIG")+E("SAB"));
+ const vm=($("#semElo").checked?180:150)+10*E("SAB"),va=$('[data-k="vidaAt"]');if(va.value!==""&&+va.value===V("vidaMax"))va.value=vm;$('[data-k="vidaMax"]').value=vm;
  let sd=0;SK.forEach(([n,a],i)=>{sd+=V("s_"+i);$("#t_"+i).textContent=E(a)+V("s_"+i)+V("b_"+i)});$("#sd").textContent=sd;const sr=$("#sr");sr.textContent=13-sd;sr.classList.toggle("bad",sd>13);
  const o=$("#origem").value,c=$("#classe").value,g=$("#cargo").value;$("#info").innerHTML=(o?`<p><b>Origem — ${o}:</b> ${ORI[o]}</p>`:"")+(c?`<p><b>Classe — ${c}:</b> ${CLS[c]}</p>`:"")+(g?`<p><b>Cargo — ${g}</b> (${CRG[g][0]}, ${CRG[g][1]} espaços de habilidade): ${CRG[g][2]}</p>`:"")||`<p class="hint">Escolha origem, classe e cargo para ver as habilidades aqui.</p>`;
  const n=$$("#hab .ri").length;$("#slots").textContent=g?`Espaços: ${n}/${CRG[g][1]}`:"";$("#slots").classList.toggle("bad",!!g&&n>CRG[g][1]);
@@ -224,7 +225,7 @@ function quick(){const x=$("#qexp").value,q=dice(x);if(!q){$("#qres").textConten
 const setPN=v=>{$('[data-k="pnAt"]').value=Math.max(0,v)};
 document.addEventListener("click",ev=>{const b=ev.target.closest("[data-a]");if(b){const a=b.dataset.a,r=b.closest(".ri"),f=k=>r&&r.querySelector(`[data-f="${k}"]`).value;
  if(a==="ini")d20(5+E("AGI"),"Iniciativa");else if(a==="cac")d20(5+E("FOR"),"Corpo a corpo");
- else if(a==="sk"){const i=+b.dataset.i;d20(E(SK[i][1])+V("s_"+i)+V("b_"+i),SK[i][0])}
+ else if(a==="sk"||a==="skf"){const i=+b.dataset.i,dentro=a==="sk";d20((dentro?E(SK[i][1]):0)+V("s_"+i)+V("b_"+i),SK[i][0]+(dentro?" (dentro do combate)":" (fora do combate)"))}
  else if(a==="sint")d20(E("VIG")+V("s_1")+V("b_1"),"Sintonia");
  else if(a==="rec"){const x=+$("#dif").value;let n=x,s=`+${x} P/N`;if(x===0){const q=dice("2d10");n=q.t;s=`2d10 [${q.s.match(/\[(.*)\]/)[1]}] = +${n} P/N`}const mx=80+10*(E("VIG")+E("SAB"));setPN(Math.min(mx,V("pnAt")+n));$("#recRes").textContent=`Recuperou ${s}. P/N atual: ${V("pnAt")}/${mx}`;toast("+"+n,"P/N recuperados");}
  else if(a==="atq"){const n=f("n")||"Ataque";let ax=f("a").trim();if(/^[+-]?\d+$/.test(ax))ax="1d20"+(/^[+-]/.test(ax)?"":"+")+ax;const h=dice(ax||"1d20"),dm=f("d").trim()?dice(f("d")):null;if(!h||(f("d").trim()&&!dm))toast("!","Confira acerto e dano (ex.: 1d20+10 e 3d10)");else{const r0=h.f&&h.f.q===1&&h.f.s===20?h.f.r[0]:0,nat=r0===20?" • 20 NATURAL":r0===1?" • 1 NATURAL":"";toast(dm?`${h.t} ▸ ${dm.t}`:h.t,`${n}: acerto ${h.s}${nat}${dm?` | dano ${dm.s}`:""}`)}}
@@ -234,7 +235,7 @@ document.addEventListener("click",ev=>{const b=ev.target.closest("[data-a]");if(
  calc();save();return}
  const t=ev.target.closest(".tab");if(t){$$(".tab,.page").forEach(e=>e.classList.remove("on"));t.classList.add("on");$("#"+t.dataset.p).classList.add("on");$$("#hab textarea").forEach(grow)}});
 document.addEventListener("input",e=>{if(e.target.matches("#hab textarea"))grow(e.target);if(e.target.matches('[data-f="n"]')&&e.target.closest("#atk")&&WP[e.target.value]){const d=e.target.closest(".ri").querySelector('[data-f="d"]');if(!d.value)d.value=WP[e.target.value];const ac=e.target.closest(".ri").querySelector('[data-f="a"]');if(!ac.value)ac.value="1d20"}calc();save()});
-$("#semElo").addEventListener("change",e=>{$('[data-k="vidaMax"]').value=e.target.checked?180:150;calc();save()});
+$("#semElo").addEventListener("change",e=>{calc();save()});
 (function(){let S={};try{S=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}const fresh=!Object.keys(S).length;if(fresh)S=DEF;
  applyData(S);
  if(S.vidaAt===undefined)$('[data-k="vidaAt"]').value=V("vidaMax");if(S.pnAt===undefined)$('[data-k="pnAt"]').value=80+10*(E("VIG")+E("SAB"));calc();save();initFree();$("#qexp").addEventListener("keydown",e=>{if(e.key==="Enter")quick()})})();
