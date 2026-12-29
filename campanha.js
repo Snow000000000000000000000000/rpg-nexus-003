@@ -136,6 +136,8 @@ function vitals(c){
     const bonus=d.semElo?4:0, attr=k=>num(d['a_'+k])+bonus, pnMax=80+10*(attr('VIG')+attr('SAB')), vidaMax=num(d.vidaMax)||150;
     return {hp:['vidaAt',num(d.vidaAt??vidaMax),vidaMax,'Vida'],en:['pnAt',num(d.pnAt??pnMax),pnMax,'P/N'],def:14+attr('SAB')};
   }
+  if(modelOf(c)==='op'){const e=d.ef||{},atual=(k,m)=>d[k]===undefined||d[k]===''?m:num(d[k]),pv=num(d.pvMax||e.pvMax),pe=num(d.peMax||e.peMax);
+    return {def:num(d.defesa||e.def),hp:['pvAtual',atual('pvAtual',pv),pv,'PV'],en:['peAtual',atual('peAtual',pe),pe,d.sanidade==='sem'?'PD':'PE']};}
   const lvl=num(d.nivel)||1, mod=k=>Math.floor((num(d.atributos?.[k]??10)-10)/2), des=mod('des');
   const p=d.pericias?.pcp||{}, bt=1+Math.ceil(lvl/4);
   const atencao=10+mod('sab')+Math.floor(lvl/2)+(p.mestre?Math.floor(bt*1.5):p.treino?bt:0)+num(p.outros)+num(d.atencaoOutros);

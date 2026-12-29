@@ -2,9 +2,10 @@
 let authMode='login', selectedModel='vale', activeSheet=null;
 const MODELS={
   vale:{system:'Vale Oculto',file:'vale-oculto-ficha.html',prefix:'vale_oculto_ficha_v1_',glyph:'✧'},
-  fm:{system:'Feiticeiros & Maldições 2.5',file:'feiticeiros-malicoes-2-5-ficha.html',prefix:'ficha_fm25_v1_',glyph:'呪'}
+  fm:{system:'Feiticeiros & Maldições 2.5',file:'feiticeiros-malicoes-2-5-ficha.html',prefix:'ficha_fm25_v1_',glyph:'呪'},
+  op:{system:'Ordem Paranormal',file:'ordem-paranormal-ficha.html',prefix:'ordem_ficha_v1_',glyph:'⛧'}
 };
-const modelOf=c=>c.system===MODELS.vale.system?'vale':'fm';
+const modelOf=c=>c.system===MODELS.vale.system?'vale':c.system===MODELS.op.system?'op':'fm';
 
 function openModal(id){$(id).classList.add('open')}
 function closeModal(id){$(id).classList.remove('open')}
@@ -108,10 +109,9 @@ async function importLocal(){
 let newCharCampaign='';
 async function openCharacterModal(campaign=null){
   if(!canUse()){openAccount();return}
-  if(campaign?.system===OP_SYSTEM)return notify('A ficha de Ordem Paranormal ainda está em construção.');
   newCharCampaign=campaign?.id||'';
   $('characterForm').reset();
-  chooseModel(campaign?.system===MODELS.fm.system?'fm':'vale');
+  chooseModel(campaign?modelOf(campaign):'vale');
   const cs=await db.list('campaigns');
   $('charCampaign').innerHTML='<option value="">Sem campanha</option>'+cs.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
   $('charCampaign').value=newCharCampaign;
@@ -126,7 +126,7 @@ function chooseModel(m){selectedModel=m;document.querySelectorAll('.choice').for
 async function createCharacter(e){
   e.preventDefault();
   const m=MODELS[selectedModel], name=$('charName').value.trim(), player=$('charPlayer').value.trim();
-  const sheet_data=selectedModel==='vale'?{nome:name,jogador:player,vidaMax:'150',lists:{atk:[],hab:[]}}:{nomePersonagem:name,nomeJogador:player};
+  const sheet_data=selectedModel==='vale'?{nome:name,jogador:player,vidaMax:'150',lists:{atk:[],hab:[]}}:selectedModel==='op'?{nome:name,jogador:player,nex:0}:{nomePersonagem:name,nomeJogador:player};
   const c=await db.insert('characters',{name,player_name:player,system:m.system,sheet_file:m.file,campaign_id:$('charCampaign').value||null,sheet_data});
   closeModal('characterModal');await openSheet(c.id);
 }
@@ -140,7 +140,7 @@ async function renderCharacters(){
     :emptyBox('♟','Você ainda não tem personagens','Escolha uma ficha e crie seu primeiro personagem.');
 }
 const emptyBox=(icon,title,text,extra='')=>`<div class="empty"><div class="big">${icon}</div><h3>${title}</h3><p>${text}</p>${extra?'<div style="margin-top:12px">'+extra+'</div>':''}</div>`;
-const NAME_FIELD={fm:'nomePersonagem',vale:'nome'};
+const NAME_FIELD={op:'nome',fm:'nomePersonagem',vale:'nome'};
 async function renameCharacter(id){
   await flushSaves();
   const c=await db.one('characters',id);if(!c)return;
@@ -174,7 +174,7 @@ const time=v=>v?new Date(v).getTime():0;
 
 /* Vida e energia são os campos que o mestre também altera. Guardamos o último valor visto na nuvem
    para juntar as duas mudanças em vez de uma apagar a outra. */
-const VITAIS={fm:['pvAtual','peAtual','intgAtual'],vale:['vidaAt','pnAt']};
+const VITAIS={op:['pvAtual','peAtual','sanAtual'],fm:['pvAtual','peAtual','intgAtual'],vale:['vidaAt','pnAt']};
 const getBase=id=>getLocal('nexus-base-'+id,null);
 const setBase=(id,b)=>putLocal('nexus-base-'+id,b);
 const vitaisDe=(data,model)=>Object.fromEntries(VITAIS[model].filter(f=>data?.[f]!==undefined).map(f=>[f,String(data[f])]));
