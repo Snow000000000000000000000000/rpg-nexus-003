@@ -65,7 +65,7 @@ body.nexus-light .tab.on{color:#fff!important}
 </style></head><body>
 <header><div><div class="eyebrow">RPG • ELOS &amp; ENERGIA NEURAL</div><h1>VALE OCULTO</h1><div class="sub">Ficha de personagem • salva automaticamente neste navegador</div></div><div class="actions"><button onclick="save(true)">Salvar</button><button onclick="exportData()">Exportar JSON</button><button onclick="$('#importFile').click()">Importar</button><button onclick="window.print()">Imprimir / PDF</button><button class="x" onclick="resetAll()">Nova ficha</button><input id="importFile" type="file" accept=".json,application/json" hidden onchange="importData(event)"></div></header>
 <main>
-<div class="tabs"><button class="tab on" data-p="p1">Ficha principal</button><button class="tab" data-p="p2">Personagem</button><button class="tab" data-p="rolador">Rolador de dados</button></div>
+<div class="tabs"><button class="tab on" data-p="p1">Ficha principal</button><button class="tab" data-p="p2">Personagem</button></div>
 
 <section class="page on" id="p1"><div class="grid">
 <div class="card s12"><h2>Identificação</h2>
@@ -106,25 +106,7 @@ body.nexus-light .tab.on{color:#fff!important}
 <div class="card s8"><h2>Elo — descrição, técnicas e limitações</h2><textarea data-k="eloDesc" style="min-height:230px"></textarea></div>
 <div class="card s4"><h2>Ligações / família</h2><textarea data-k="ligacoes" style="min-height:230px"></textarea></div>
 </div></section>
-<section class="page" id="rolador"><div class="grid"><div class="card s12"><h2>Expressão rápida</h2><div class="row"><div style="flex:1 1 240px"><label>Digite a rolagem (ex.: 1d20+10, 3d10, 2d6+1d4+3)</label><input id="qexp" placeholder="1d20+10"></div><button class="rb" onclick="quick()">🎲 Rolar expressão</button></div><div class="res" id="qres"></div></div>
 
-<div class="card s7"><h2>Rolador de dados livre</h2>
-<label>Dados (use + e − para montar o que vai rolar)</label>
-<div class="free-dice" id="freeDice"></div>
-<div class="row" style="margin-top:8px"><div><label>Dado personalizado (nº de lados)</label><input id="freeCustom" type="number" min="2" max="1000" placeholder="Ex.: 3, 30, 50"></div><button type="button" onclick="freeAddCustom()">+ Adicionar</button></div>
-<div class="f" style="margin-top:12px">
-<div><label>Resultado dos dados</label><select id="freeMode"><option value="sum">Soma dos dados</option><option value="max">Maior dado</option><option value="min">Menor dado</option></select></div>
-<div><label>Operação com o valor</label><select id="freeOp"><option value="+">Somar (+)</option><option value="-">Subtrair (−)</option><option value="*">Multiplicar (×)</option></select></div>
-<div><label>Valor</label><input id="freeMod" type="number" step="1" placeholder="Opcional"></div>
-</div>
-<div class="goodnote" id="freeFormula" style="margin-top:12px">Nenhum dado selecionado. Use + para acrescentar dados.</div>
-<div class="row" style="margin-top:12px"><button type="button" class="rb" onclick="freeRoll()">🎲 Rolar</button><button type="button" onclick="freePreset('d20')">1d20</button><button type="button" onclick="freePreset('adv')">Vantagem</button><button type="button" onclick="freePreset('dis')">Desvantagem</button><button type="button" class="x" onclick="freeClear()">Limpar dados</button></div>
-<div class="dice-result" id="freeResult">Aguardando rolagem…</div>
-<div class="fd-list" id="freeBreak"></div>
-<div class="hint">Soma: soma todos os dados. Maior/Menor: fica só com um dado (os outros aparecem riscados). O valor é aplicado depois — por exemplo, “maior dado × 2”. Vantagem = 2d20 pegando o maior; Desvantagem = 2d20 pegando o menor. Multiplicações com decimais arredondam para baixo.</div>
-</div>
-<div class="card s5"><h2>Histórico <button type="button" class="rb" onclick="freeClearHistory()">Limpar</button></h2><div id="freeHistory" class="roll-history" style="max-height:520px"><span class="hint">Nenhuma rolagem ainda.</span></div></div>
-</div></section>
 </main><div id="toast"></div>
 <script>
 const KEY="vale_oculto_ficha_v1_"+(new URLSearchParams(location.search).get("character")||"default"),$=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -160,68 +142,12 @@ function exportData(){const b=new Blob([JSON.stringify(collect(),null,2)],{type:
 function importData(ev){const f=ev.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);if(typeof o!=="object"||!o)throw 0;applyData(o);save();alert("Ficha importada!")}catch(e){alert("Arquivo inválido.")}};r.readAsText(f);ev.target.value=""}
 function resetAll(){if(!confirm("Apagar a ficha atual e começar uma nova? Exporte um backup antes, se quiser guardar esta."))return;try{localStorage.setItem(KEY,JSON.stringify({vidaMax:150,lists:{atk:[],hab:[]}}))}catch(e){}location.reload()}
 function applyData(S){$$("[data-k]").forEach(e=>{const v=S[e.dataset.k];if(v===undefined)return;if(e.type==="checkbox")e.checked=!!v;else e.value=v});$("#atk").innerHTML="";$("#hab").innerHTML="";(S.lists?.atk||[]).forEach(r=>addRow("atk",{n:r.n||"",d:r.d||"",a:r.a??(r.b?`1d20${+r.b>=0?"+":""}${r.b}`:"")}));(S.lists?.hab||[]).forEach(r=>addRow("hab",r));calc()}
-/* --- Rolador de dados livre --- */
-const FREE_DICE=[4,6,8,10,12,20,100];
-let freePool={};
-function freePoolStr(){return Object.entries(freePool).map(([s,n])=>[Number(s),n]).filter(([,n])=>n>0).sort((a,b)=>a[0]-b[0]).map(([s,n])=>`${n}d${s}`).join(" + ");}
-function poolAdd(s,delta){
- const n=Math.max(0,Math.min(50,(freePool[s]||0)+delta));
- if(n===0&&!FREE_DICE.includes(s))delete freePool[s];else freePool[s]=n;
- renderPool();
-}
-function renderPool(){
- const sides=[...new Set([...FREE_DICE,...Object.keys(freePool).map(Number)])].sort((a,b)=>a-b);
- $("#freeDice").innerHTML=sides.map(s=>{const n=freePool[s]||0;return `<div class="die-chip${n?" on":""}"><button type="button" aria-label="Remover um d${s}" onclick="poolAdd(${s},-1)">−</button><div class="dc-lab"><b>d${s}</b><span>× ${n}</span></div><button type="button" aria-label="Adicionar um d${s}" onclick="poolAdd(${s},1)">+</button></div>`;}).join("");
- const ps=freePoolStr(),ml={sum:"Soma",max:"Maior",min:"Menor"}[$("#freeMode").value],sym={"+":"+","-":"−","*":"×"}[$("#freeOp").value],raw=$("#freeMod").value.trim();
- $("#freeFormula").textContent=ps?`${ml} dos dados (${ps})${raw!==""?` ${sym} ${raw}`:""}`:"Nenhum dado selecionado. Use + para acrescentar dados.";
-}
-function freeAddCustom(){
- const inp=$("#freeCustom"),s=Math.floor(Number(inp.value));
- if(!s||s<2||s>1000){toast("!","Use entre 2 e 1000 lados");return;}
- poolAdd(s,1);inp.value="";
-}
-function freePreset(p){
- if(p==="d20"){freePool={20:1};$("#freeMode").value="sum";}
- else if(p==="adv"){freePool={20:2};$("#freeMode").value="max";}
- else if(p==="dis"){freePool={20:2};$("#freeMode").value="min";}
- renderPool();
-}
-function freeClear(){freePool={};renderPool();$("#freeResult").textContent="Aguardando rolagem…";$("#freeBreak").innerHTML="";}
-function freeClearHistory(){$("#freeHistory").innerHTML='<span class="hint">Nenhuma rolagem ainda.</span>';}
-function freeRoll(){
- const entries=Object.entries(freePool).map(([s,n])=>[Number(s),n]).filter(([,n])=>n>0).sort((a,b)=>a[0]-b[0]);
- if(!entries.length){$("#freeResult").textContent="Escolha ao menos um dado.";$("#freeBreak").innerHTML="";toast("!","Escolha ao menos um dado");return;}
- const dice=[];entries.forEach(([s,n])=>{for(let i=0;i<n;i++)dice.push({s,v:rnd(s)});});
- const mode=$("#freeMode").value;let base,pick=-1;
- if(mode==="sum")base=dice.reduce((a,d)=>a+d.v,0);
- else{let bi=0;dice.forEach((d,i)=>{if(mode==="max"?d.v>dice[bi].v:d.v<dice[bi].v)bi=i;});pick=bi;base=dice[bi].v;}
- const op=$("#freeOp").value,raw=$("#freeMod").value.trim(),hasMod=raw!=="",mod=Number(raw)||0;
- let total=base;
- if(hasMod){total=op==="+"?base+mod:op==="-"?base-mod:base*mod;if(!Number.isInteger(total))total=Math.floor(total);}
- const sym={"+":"+","-":"−","*":"×"}[op],ml={sum:"Soma",max:"Maior",min:"Menor"}[mode],ps=freePoolStr();
- const label=`${ml} (${ps})${hasMod?` ${sym} ${mod}`:""}`;
- $("#freeResult").textContent=String(total);
- $("#freeBreak").innerHTML=dice.map((d,i)=>{const cls=mode==="sum"?"":(i===pick?" pick":" drop");const ex=d.v===d.s&&d.s>2?" top":d.v===1?" low":"";return `<span class="fd${cls}${mode==="sum"?ex:""}">${d.v}<small>d${d.s}</small></span>`;}).join("");
- toast(total,label,1);
- const hist=$("#freeHistory"),empty=hist.querySelector(".hint");if(empty)hist.innerHTML="";
- const e=document.createElement("div");e.className="roll-entry";
- const t=new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
- e.innerHTML=`<b>${total}</b> — ${esc(label)}<br><span style="color:var(--muted)">dados: ${dice.map((d,i)=>i===pick?`<u>${d.v}</u>`:d.v).join(", ")}${mode==="sum"?` = ${base}`:` → ${base}`} • ${t}</span>`;
- hist.prepend(e);while(hist.children.length>40)hist.lastChild.remove();
-}
-function initFree(){
- ["freeMode","freeOp","freeMod"].forEach(id=>{const el=$("#"+id);el.addEventListener("input",renderPool);el.addEventListener("change",renderPool);});
- $("#freeMod").addEventListener("keydown",e=>{if(e.key==="Enter")freeRoll();});
- $("#freeCustom").addEventListener("keydown",e=>{if(e.key==="Enter")freeAddCustom();});
- renderPool();
-}
 
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-function toast(n,t,nolog){const e=$("#toast");e.innerHTML=`<b>${esc(n)}</b><span>${esc(t)}</span>`;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",4500);if(!nolog&&n!=="!"){const h=$("#freeHistory"),em=h.querySelector(".hint");if(em)h.innerHTML="";const d=document.createElement("div");d.className="roll-entry";d.innerHTML=`<b>${esc(n)}</b> — ${esc(t)}<br><span style="color:var(--muted)">${new Date().toLocaleTimeString("pt-BR")}</span>`;h.prepend(d);while(h.children.length>60)h.lastChild.remove()}}
+function toast(n,t,nolog){const e=$("#toast");e.innerHTML=`<b>${esc(n)}</b><span>${esc(t)}</span>`;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",4500)}
 const rnd=s=>1+Math.floor(Math.random()*s);
 function d20(mod,label){const d=rnd(20),t=d+mod,tag=d===20?" • CRÍTICO":d===1?" • DESASTRE":"";toast(t,`${label}: d20 (${d}) ${mod<0?"−":"+"} ${Math.abs(mod)}${tag}`);return{d,t}}
 function dice(x){const st=String(x).replace(/\s/g,"");if(!/^[+-]?(\d*d\d+|\d+)([+-](\d*d\d+|\d+))*$/i.test(st))return null;let t=0,ps=[],f=null;for(const tk of st.match(/[+-]?(\d*d\d+|\d+)/gi)){const g=tk[0]==="-"?-1:1,b=tk.replace(/^[+-]/,""),m=b.match(/^(\d*)d(\d+)$/i),sg=g<0?"−":ps.length?"+":"";if(m){const q=+m[1]||1,s=+m[2];if(q>100||s<2||s>1000)return null;const r=Array.from({length:q},()=>rnd(s));t+=g*r.reduce((a,c)=>a+c,0);ps.push(`${sg}${q}d${s} [${r.join(", ")}]`);if(!f&&g>0)f={q,s,r}}else{t+=g*+b;ps.push(`${sg}${b}`)}}return{t,s:ps.join(" "),f}}
-function quick(){const x=$("#qexp").value,q=dice(x);if(!q){$("#qres").textContent="Expressão inválida. Use algo como 3d10+2 (até 100 dados, 2 a 1000 lados).";toast("!","Expressão inválida");return}$("#qres").textContent=`${x}: ${q.t} (${q.s})`;toast(q.t,`${x}: ${q.s}`)}
 const setPN=v=>{$('[data-k="pnAt"]').value=Math.max(0,v)};
 document.addEventListener("click",ev=>{const b=ev.target.closest("[data-a]");if(b){const a=b.dataset.a,r=b.closest(".ri"),f=k=>r&&r.querySelector(`[data-f="${k}"]`).value;
  if(a==="ini")d20(5+E("AGI"),"Iniciativa");else if(a==="cac")d20(5+E("FOR"),"Corpo a corpo");
@@ -238,7 +164,7 @@ document.addEventListener("input",e=>{if(e.target.matches("#hab textarea"))grow(
 $("#semElo").addEventListener("change",e=>{calc();save()});
 (function(){let S={};try{S=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}const fresh=!Object.keys(S).length;if(fresh)S=DEF;
  applyData(S);
- if(S.vidaAt===undefined)$('[data-k="vidaAt"]').value=V("vidaMax");if(S.pnAt===undefined)$('[data-k="pnAt"]').value=80+10*(E("VIG")+E("SAB"));calc();save();initFree();$("#qexp").addEventListener("keydown",e=>{if(e.key==="Enter")quick()})})();
+ if(S.vidaAt===undefined)$('[data-k="vidaAt"]').value=V("vidaMax");if(S.pnAt===undefined)$('[data-k="pnAt"]').value=80+10*(E("VIG")+E("SAB"));calc();save();})();
 
 // Recebe o tema selecionado no hub RPG Nexus.
 window.addEventListener('message',function(event){
@@ -270,6 +196,25 @@ window.addEventListener('message',function(event){
     window.addEventListener("load", travar);
     new MutationObserver(travar).observe(document.body, {childList:true, subtree:true});
   }
+})();
+</script>
+<style>
+#db{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:90;border-radius:30px;box-shadow:0 8px 24px #0006}
+#dp{position:fixed;right:12px;bottom:calc(62px + env(safe-area-inset-bottom,0px));z-index:95;width:min(300px,calc(100vw - 24px));background:var(--panel,#12141f);border:1px solid var(--accent);border-radius:14px;padding:10px;box-shadow:0 14px 40px #0008}
+#dp[hidden]{display:none}#dp .dl{display:flex;flex-wrap:wrap;gap:6px}#dp .dl+.dl{margin-top:8px}#dp input{flex:1;min-width:0}
+main{padding-bottom:80px}
+@media print{#db,#dp{display:none!important}}
+</style>
+<button type="button" id="db">🎲 Dados</button>
+<div id="dp" hidden><div class="dl"><button type="button" class="rb" data-dado="1d4">d4</button><button type="button" class="rb" data-dado="1d6">d6</button><button type="button" class="rb" data-dado="1d8">d8</button><button type="button" class="rb" data-dado="1d10">d10</button><button type="button" class="rb" data-dado="1d12">d12</button><button type="button" class="rb" data-dado="1d20">d20</button><button type="button" class="rb" data-dado="1d100">d100</button></div><div class="dl"><input id="dx" placeholder="ex.: 2d6+3" aria-label="Rolagem livre"><button type="button" class="rb" data-dado="">Rolar</button></div></div>
+<script>
+(function(){
+const b=document.getElementById('db'),p=document.getElementById('dp'),x=document.getElementById('dx');
+function rolar(expr){const q=dice(expr);if(!q)return toast('!','Use algo como 2d6+3');toast(q.t,expr+': '+q.s)}
+b.onclick=()=>{p.hidden=!p.hidden};
+p.addEventListener('click',e=>{const t=e.target.closest('[data-dado]');if(t)rolar(t.dataset.dado||x.value)});
+x.addEventListener('keydown',e=>{if(e.key==='Enter')rolar(x.value)});
+if(new URLSearchParams(location.search).get('ro')==='1')b.hidden=true;
 })();
 </script>
 </body></html>

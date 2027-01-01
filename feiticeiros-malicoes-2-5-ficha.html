@@ -144,7 +144,7 @@ html.no-hub main{margin-top:12px;padding-bottom:30px}
 </style></head><body>
 <header><div><div class="eyebrow">FICHA DE PERSONAGEM v2.5</div><h1>FEITICEIROS &amp; MALDIÇÕES</h1><div class="sub">Salva automaticamente neste navegador</div></div>
 <div class="actions"><span class="status-salvamento" id="status-salvamento"></span><button type="button" onclick="salvarFicha()">Salvar</button><button type="button" onclick="exportarFicha()">Exportar JSON</button><button type="button" onclick="document.getElementById('input-importar').click()">Importar</button><button type="button" onclick="window.print()">Imprimir / PDF</button><button type="button" class="x" onclick="resetarFicha()">Nova ficha</button><input type="file" id="input-importar" accept=".json,application/json" hidden onchange="importarFicha(event)"></div></header>
-<main><div class="tabs" style="flex-wrap:wrap"><button type="button" class="tab" id="btn-pericias" onclick="mostrarAba('pericias')">Ficha principal</button><button type="button" class="tab" id="btn-habilidades" onclick="mostrarAba('habilidades')">Habilidades</button><button type="button" class="tab" id="btn-registro" onclick="mostrarAba('registro')">Registro e Inventário</button><button type="button" class="tab" id="btn-amaldicoado" onclick="mostrarAba('amaldicoado')">Perfil Amaldiçoado</button><button type="button" class="tab" id="btn-invocacoes" onclick="mostrarAba('invocacoes')">Invocações</button><button type="button" class="tab" id="btn-treinamentos" onclick="mostrarAba('treinamentos')">Treinamentos</button><button type="button" class="tab" id="btn-dados" onclick="mostrarAba('dados')">Rolador de dados</button></div><section class="aba-conteudo" id="aba-pericias"><div class="grid"><div class="card s12"><h2>Identificação</h2><div class="info-primaria">
+<main><div class="tabs" style="flex-wrap:wrap"><button type="button" class="tab" id="btn-pericias" onclick="mostrarAba('pericias')">Ficha principal</button><button type="button" class="tab" id="btn-habilidades" onclick="mostrarAba('habilidades')">Habilidades</button><button type="button" class="tab" id="btn-registro" onclick="mostrarAba('registro')">Registro e Inventário</button><button type="button" class="tab" id="btn-amaldicoado" onclick="mostrarAba('amaldicoado')">Perfil Amaldiçoado</button><button type="button" class="tab" id="btn-invocacoes" onclick="mostrarAba('invocacoes')">Invocações</button><button type="button" class="tab" id="btn-treinamentos" onclick="mostrarAba('treinamentos')">Treinamentos</button></div><section class="aba-conteudo" id="aba-pericias"><div class="grid"><div class="card s12"><h2>Identificação</h2><div class="info-primaria">
 <div class="input-row">
 <div class="input-group">
 <label>NOME</label>
@@ -1509,24 +1509,6 @@ html.no-hub main{margin-top:12px;padding-bottom:30px}
 <div class="treino-completo-titulo">Treinamento Completo</div>
 <div class="treino-descricao"><p>Sua margem necessária para conseguir um sucesso crítico em um TR de Fortitude reduz em 2. Uma vez por cena, você ignora a primeira falha em testes de morte. Seus pontos de vida máximos aumentam em mais 10.</p></div>
 </div>
-</div></section><section class="aba-conteudo" id="aba-dados"><div class="grid"><div class="card s12"><h2>Expressão rápida</h2><div class="row"><div style="flex:1 1 240px"><label>Digite a rolagem (ex.: 1d20+10, 3d10, 2d6+1d4+3)</label><input id="qexp" placeholder="1d20+10"></div><button class="rb" onclick="quick()">🎲 Rolar expressão</button></div><div class="res" id="qres"></div></div>
-
-<div class="card s7"><h2>Rolador de dados livre</h2>
-<label>Dados (use + e − para montar o que vai rolar)</label>
-<div class="free-dice" id="freeDice"></div>
-<div class="row" style="margin-top:8px"><div><label>Dado personalizado (nº de lados)</label><input id="freeCustom" type="number" min="2" max="1000" placeholder="Ex.: 3, 30, 50"></div><button type="button" onclick="freeAddCustom()">+ Adicionar</button></div>
-<div class="f" style="margin-top:12px">
-<div><label>Resultado dos dados</label><select id="freeMode"><option value="sum">Soma dos dados</option><option value="max">Maior dado</option><option value="min">Menor dado</option></select></div>
-<div><label>Operação com o valor</label><select id="freeOp"><option value="+">Somar (+)</option><option value="-">Subtrair (−)</option><option value="*">Multiplicar (×)</option></select></div>
-<div><label>Valor</label><input id="freeMod" type="number" step="1" placeholder="Opcional"></div>
-</div>
-<div class="goodnote" id="freeFormula" style="margin-top:12px">Nenhum dado selecionado. Use + para acrescentar dados.</div>
-<div class="row" style="margin-top:12px"><button type="button" class="rb" onclick="freeRoll()">🎲 Rolar</button><button type="button" onclick="freePreset('d20')">1d20</button><button type="button" onclick="freePreset('adv')">Vantagem</button><button type="button" onclick="freePreset('dis')">Desvantagem</button><button type="button" class="x" onclick="freeClear()">Limpar dados</button></div>
-<div class="dice-result" id="freeResult">Aguardando rolagem…</div>
-<div class="fd-list" id="freeBreak"></div>
-<div class="hint">Soma: soma todos os dados. Maior/Menor: fica só com um dado (os outros aparecem riscados). O valor é aplicado depois — por exemplo, “maior dado × 2”. Vantagem = 2d20 pegando o maior; Desvantagem = 2d20 pegando o menor. Multiplicações com decimais arredondam para baixo.</div>
-</div>
-<div class="card s5"><h2>Histórico <button type="button" class="rb" onclick="freeClearHistory()">Limpar</button></h2><div id="freeHistory" class="roll-history" style="max-height:520px"><span class="hint">Nenhuma rolagem ainda.</span></div></div>
 </div></section></main><div id="toast"></div>
 <script>
 let carregando = false, pronto = false;
@@ -3105,65 +3087,9 @@ function mostrarStatus(mensagem) {
 const $ = s => document.querySelector(s);
 const esc = v => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rnd = n => 1 + Math.floor(Math.random() * n);
-/* --- Rolador de dados livre --- */
-const FREE_DICE=[4,6,8,10,12,20,100];
-let freePool={};
-function freePoolStr(){return Object.entries(freePool).map(([s,n])=>[Number(s),n]).filter(([,n])=>n>0).sort((a,b)=>a[0]-b[0]).map(([s,n])=>`${n}d${s}`).join(" + ");}
-function poolAdd(s,delta){
- const n=Math.max(0,Math.min(50,(freePool[s]||0)+delta));
- if(n===0&&!FREE_DICE.includes(s))delete freePool[s];else freePool[s]=n;
- renderPool();
-}
-function renderPool(){
- const sides=[...new Set([...FREE_DICE,...Object.keys(freePool).map(Number)])].sort((a,b)=>a-b);
- $("#freeDice").innerHTML=sides.map(s=>{const n=freePool[s]||0;return `<div class="die-chip${n?" on":""}"><button type="button" aria-label="Remover um d${s}" onclick="poolAdd(${s},-1)">−</button><div class="dc-lab"><b>d${s}</b><span>× ${n}</span></div><button type="button" aria-label="Adicionar um d${s}" onclick="poolAdd(${s},1)">+</button></div>`;}).join("");
- const ps=freePoolStr(),ml={sum:"Soma",max:"Maior",min:"Menor"}[$("#freeMode").value],sym={"+":"+","-":"−","*":"×"}[$("#freeOp").value],raw=$("#freeMod").value.trim();
- $("#freeFormula").textContent=ps?`${ml} dos dados (${ps})${raw!==""?` ${sym} ${raw}`:""}`:"Nenhum dado selecionado. Use + para acrescentar dados.";
-}
-function freeAddCustom(){
- const inp=$("#freeCustom"),s=Math.floor(Number(inp.value));
- if(!s||s<2||s>1000){toast("!","Use entre 2 e 1000 lados");return;}
- poolAdd(s,1);inp.value="";
-}
-function freePreset(p){
- if(p==="d20"){freePool={20:1};$("#freeMode").value="sum";}
- else if(p==="adv"){freePool={20:2};$("#freeMode").value="max";}
- else if(p==="dis"){freePool={20:2};$("#freeMode").value="min";}
- renderPool();
-}
-function freeClear(){freePool={};renderPool();$("#freeResult").textContent="Aguardando rolagem…";$("#freeBreak").innerHTML="";}
-function freeClearHistory(){$("#freeHistory").innerHTML='<span class="hint">Nenhuma rolagem ainda.</span>';}
-function freeRoll(){
- const entries=Object.entries(freePool).map(([s,n])=>[Number(s),n]).filter(([,n])=>n>0).sort((a,b)=>a[0]-b[0]);
- if(!entries.length){$("#freeResult").textContent="Escolha ao menos um dado.";$("#freeBreak").innerHTML="";toast("!","Escolha ao menos um dado");return;}
- const dice=[];entries.forEach(([s,n])=>{for(let i=0;i<n;i++)dice.push({s,v:rnd(s)});});
- const mode=$("#freeMode").value;let base,pick=-1;
- if(mode==="sum")base=dice.reduce((a,d)=>a+d.v,0);
- else{let bi=0;dice.forEach((d,i)=>{if(mode==="max"?d.v>dice[bi].v:d.v<dice[bi].v)bi=i;});pick=bi;base=dice[bi].v;}
- const op=$("#freeOp").value,raw=$("#freeMod").value.trim(),hasMod=raw!=="",mod=Number(raw)||0;
- let total=base;
- if(hasMod){total=op==="+"?base+mod:op==="-"?base-mod:base*mod;if(!Number.isInteger(total))total=Math.floor(total);}
- const sym={"+":"+","-":"−","*":"×"}[op],ml={sum:"Soma",max:"Maior",min:"Menor"}[mode],ps=freePoolStr();
- const label=`${ml} (${ps})${hasMod?` ${sym} ${mod}`:""}`;
- $("#freeResult").textContent=String(total);
- $("#freeBreak").innerHTML=dice.map((d,i)=>{const cls=mode==="sum"?"":(i===pick?" pick":" drop");const ex=d.v===d.s&&d.s>2?" top":d.v===1?" low":"";return `<span class="fd${cls}${mode==="sum"?ex:""}">${d.v}<small>d${d.s}</small></span>`;}).join("");
- toast(total,label,1);
- const hist=$("#freeHistory"),empty=hist.querySelector(".hint");if(empty)hist.innerHTML="";
- const e=document.createElement("div");e.className="roll-entry";
- const t=new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
- e.innerHTML=`<b>${total}</b> — ${esc(label)}<br><span style="color:var(--muted)">dados: ${dice.map((d,i)=>i===pick?`<u>${d.v}</u>`:d.v).join(", ")}${mode==="sum"?` = ${base}`:` → ${base}`} • ${t}</span>`;
- hist.prepend(e);while(hist.children.length>40)hist.lastChild.remove();
-}
-function initFree(){
- ["freeMode","freeOp","freeMod"].forEach(id=>{const el=$("#"+id);el.addEventListener("input",renderPool);el.addEventListener("change",renderPool);});
- $("#freeMod").addEventListener("keydown",e=>{if(e.key==="Enter")freeRoll();});
- $("#freeCustom").addEventListener("keydown",e=>{if(e.key==="Enter")freeAddCustom();});
- renderPool();
-}
 
-function toast(n,t,nolog){const e=$("#toast");e.innerHTML=`<b>${esc(n)}</b><span>${esc(t)}</span>`;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",4500);if(!nolog&&n!=="!"){const h=$("#freeHistory"),em=h.querySelector(".hint");if(em)h.innerHTML="";const d=document.createElement("div");d.className="roll-entry";d.innerHTML=`<b>${esc(n)}</b> — ${esc(t)}<br><span style="color:var(--muted)">${new Date().toLocaleTimeString("pt-BR")}</span>`;h.prepend(d);while(h.children.length>60)h.lastChild.remove()}}
+function toast(n,t,nolog){const e=$("#toast");e.innerHTML=`<b>${esc(n)}</b><span>${esc(t)}</span>`;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",4500)}
 function dice(x){const st=String(x).replace(/\s/g,"");if(!/^[+-]?(\d*d\d+|\d+)([+-](\d*d\d+|\d+))*$/i.test(st))return null;let t=0,ps=[],f=null;for(const tk of st.match(/[+-]?(\d*d\d+|\d+)/gi)){const g=tk[0]==="-"?-1:1,b=tk.replace(/^[+-]/,""),m=b.match(/^(\d*)d(\d+)$/i),sg=g<0?"−":ps.length?"+":"";if(m){const q=+m[1]||1,s=+m[2];if(q>100||s<2||s>1000)return null;const r=Array.from({length:q},()=>rnd(s));t+=g*r.reduce((a,c)=>a+c,0);ps.push(`${sg}${q}d${s} [${r.join(", ")}]`);if(!f&&g>0)f={q,s,r}}else{t+=g*+b;ps.push(`${sg}${b}`)}}return{t,s:ps.join(" "),f}}
-function quick(){const x=$("#qexp").value,q=dice(x);if(!q){$("#qres").textContent="Expressão inválida. Use algo como 3d10+2 (até 100 dados, 2 a 1000 lados).";toast("!","Expressão inválida");return}$("#qres").textContent=`${x}: ${q.t} (${q.s})`;toast(q.t,`${x}: ${q.s}`)}
 
 const natural = q => q.f && q.f.q === 1 && q.f.s === 20 ? (q.f.r[0] === 20 ? ' • 20 NATURAL' : q.f.r[0] === 1 ? ' • 1 NATURAL' : '') : '';
 function rolarD20(mod, nome) {
@@ -3236,8 +3162,7 @@ window.addEventListener('load', () => {
   if (new URLSearchParams(location.search).get('ro') !== '1') reduzirFoto(original).then(src => {
     if (src !== original && foto.getAttribute('src') === original) foto.src = src;
   });
-  initFree();
-  $('#qexp').addEventListener('keydown', e => { if (e.key === 'Enter') quick(); });
+  
 });
 // a foto carrega depois, por leitura de arquivo
 new MutationObserver(agendarSalvar).observe(document.getElementById('imagem-personagem'), { attributes: true });
@@ -3278,4 +3203,23 @@ window.addEventListener('message',function(event){
 <script src="fm-habilidades.js"></script>
 <script src="fm-itens.js"></script>
 <script src="fm-ficha-extra.js"></script>
+<style>
+#db{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:90;border-radius:30px;box-shadow:0 8px 24px #0006}
+#dp{position:fixed;right:12px;bottom:calc(62px + env(safe-area-inset-bottom,0px));z-index:95;width:min(300px,calc(100vw - 24px));background:var(--panel,#12141f);border:1px solid var(--accent);border-radius:14px;padding:10px;box-shadow:0 14px 40px #0008}
+#dp[hidden]{display:none}#dp .dl{display:flex;flex-wrap:wrap;gap:6px}#dp .dl+.dl{margin-top:8px}#dp input{flex:1;min-width:0}
+main{padding-bottom:80px}
+@media print{#db,#dp{display:none!important}}
+</style>
+<button type="button" id="db">🎲 Dados</button>
+<div id="dp" hidden><div class="dl"><button type="button" class="rb" data-dado="1d4">d4</button><button type="button" class="rb" data-dado="1d6">d6</button><button type="button" class="rb" data-dado="1d8">d8</button><button type="button" class="rb" data-dado="1d10">d10</button><button type="button" class="rb" data-dado="1d12">d12</button><button type="button" class="rb" data-dado="1d20">d20</button><button type="button" class="rb" data-dado="1d100">d100</button></div><div class="dl"><input id="dx" placeholder="ex.: 2d6+3" aria-label="Rolagem livre"><button type="button" class="rb" data-dado="">Rolar</button></div></div>
+<script>
+(function(){
+const b=document.getElementById('db'),p=document.getElementById('dp'),x=document.getElementById('dx');
+function rolar(expr){const q=dice(expr);if(!q)return toast('!','Use algo como 2d6+3');toast(q.t,expr+': '+q.s)}
+b.onclick=()=>{p.hidden=!p.hidden};
+p.addEventListener('click',e=>{const t=e.target.closest('[data-dado]');if(t)rolar(t.dataset.dado||x.value)});
+x.addEventListener('keydown',e=>{if(e.key==='Enter')rolar(x.value)});
+if(new URLSearchParams(location.search).get('ro')==='1')b.hidden=true;
+})();
+</script>
 </body></html>
