@@ -75,7 +75,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 let S={};try{S=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
 S={nex:0,nivel:1,progresso:'nivel',sanidade:'com',AGI:1,FOR:1,INT:1,PRE:1,VIG:1,...S,lists:{...S.lists}};
 /* valor gravado (inclusive pelo mestre) não é trocado pelo máximo */
-if(S.man)['pvAtual','peAtual'].forEach(k=>{if(S[k]!==undefined&&S[k]!=='')S.man[k]=1});
+if(S.man)['pvAtual','peAtual','sanAtual'].forEach(k=>{if(S[k]!==undefined&&S[k]!=='')S.man[k]=1});
 // junta as listas da versão anterior
 const junta=(novo,velhas)=>{S.lists[novo]=[...(S.lists[novo]||[]),...velhas.flatMap(k=>S.lists[k]||[])];velhas.forEach(k=>delete S.lists[k])};
 junta('hab',['hClasse','hTrilha','hOrigem','hGeral','hPara','hOutra']);junta('inv',['armas','prot','itens']);
@@ -132,7 +132,7 @@ const p=PAT.find(x=>x[1]===S.patenteM)||[...PAT].reverse().find(x=>num('prestigi
 $('#patinfo').textContent=`Patente: ${p[1]}. Crédito: ${S.creditoM||p[2]}.`;
 CAT.forEach((k,i)=>{auto('lim'+k,[['Patente',p[3][i]]]);const u=inv.filter(x=>x.cat===k).reduce((t,x)=>t+qt(x),0);$('#uso'+k).textContent=u+'/'+E['lim'+k];$('#uso'+k).classList.toggle('bad',u>E['lim'+k])});
 SK.forEach(([nm])=>{const s=skill(nm);$('#b_'+nm).textContent=`${num(s.a)||'2↓'}d20 ${s.b<0?'':'+'}${s.b}`});
-S.ef={def:E.defesa,pvMax:E.pvMax,peMax:E.peMax};
+S.ef={def:E.defesa,pvMax:E.pvMax,peMax:E.peMax,sanMax:E.sanMax,desl:E.desl,limite:E.limite};
 $('#resumo').textContent=[S.nome,S.classe].filter(Boolean).join(' • ')||'Ficha de agente'}
 const d=n=>1+Math.floor(Math.random()*n);
 // Ordem: rola N d20 (N = atributo) e usa o melhor; abaixo de 1 dado, usa o pior
@@ -162,7 +162,7 @@ else if(x.add){row(x.add,{});save()}
 else if(b.id==='rf')$('#res').hidden=true;
 else if('del' in x&&confirm('Remover este registro?')){b.closest('.ri').remove();save()}});
 addEventListener('message',e=>{const m=e.data||{};if(m.type==='nexus-theme')document.body.classList.toggle('nexus-light',m.theme==='light');
-if(m.type==='nexus-patch'&&e.source===parent){for(const[k,v]of Object.entries(m.fields||{})){if(['pvAtual','peAtual'].includes(k)){S.man=S.man||{};S.man[k]=1;S[k]=String(v)}const el=$(`[data-k="${k}"]`);if(el)el.value=v}save()}});
+if(m.type==='nexus-patch'&&e.source===parent){for(const[k,v]of Object.entries(m.fields||{})){if(['pvAtual','peAtual','sanAtual'].includes(k)){S.man=S.man||{};S.man[k]=1;S[k]=String(v)}const el=$(`[data-k="${k}"]`);if(el)el.value=v}save()}});
 if(RO)$$('[data-k],[data-f],[data-add],[data-del],[data-atk],[data-sk],[data-attr]').forEach(e=>e.disabled=true);
 </script><style>#sum p{border-left:3px solid #9064f5;padding-left:10px;font-size:14px}.ab{border:1px solid #2b2d40;border-radius:10px;padding:10px;margin-top:8px}.ab p{margin:6px 0;font-size:14px}.ab button{float:right}.bn{display:block;color:#5ddc8c}.chs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px}.chs input,.ab input{width:auto}#ov{position:fixed;inset:0;background:#000c;z-index:50;padding:16px;overflow:auto}#ov[hidden]{display:none}#ov>.card{max-width:760px;margin:auto}</style><script>
 /* ===== origens, trilhas, índices e bônus automáticos ===== */

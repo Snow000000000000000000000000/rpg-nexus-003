@@ -121,7 +121,7 @@ async function viewOverview(c,master){
   const n=k=>all.filter(a=>a.kind===k).length, last=all.find(a=>a.kind==='session');
   return `<div class="stat-grid"><div class="stat"><strong>${master?chars.length:chars.filter(x=>x.owner_id===uid()||localMode()).length}</strong><span>${master?'FICHAS NA MESA':'SEUS PERSONAGENS'}</span></div><div class="stat"><strong>${n('session')}</strong><span>SESSÕES</span></div><div class="stat"><strong>${n('discovery')}</strong><span>DESCOBERTAS</span></div><div class="stat"><strong>${n('homebrew')}</strong><span>HOMEBREW</span></div></div>
   <div class="item-grid"><div class="item"><span class="meta">SEU PERSONAGEM</span><h3>Quem vai para esta mesa?</h3><p>Escolha um personagem que já existe ou crie um novo, começando pela ficha.</p><div class="item-actions"><button class="primary" data-act="pick">Escolher personagem</button></div></div>
-  ${canSee(c,'table')?`<div class="item"><span class="meta">HORA DO JOGO</span><h3>${master?'Escudo do Mestre':'Mesa'}</h3><p>${master?'Vida e energia do grupo, ordem de iniciativa e rolagens ao vivo.':'Iniciativa e rolagens do grupo ao vivo.'}</p><div class="item-actions"><button class="primary" data-act="tab" data-id="table">Abrir →</button></div></div>`:''}
+  ${canSee(c,'table')?`<div class="item"><span class="meta">HORA DO JOGO</span><h3>${master?'Escudo do Mestre':'Mesa'}</h3><p>${master?(c.system===MODELS.op.system?'PV, PE e Sanidade do grupo':'Vida e energia do grupo')+', ordem de iniciativa e rolagens ao vivo.':'Iniciativa e rolagens do grupo ao vivo.'}</p><div class="item-actions"><button class="primary" data-act="tab" data-id="table">Abrir →</button></div></div>`:''}
   <div class="item"><span class="meta">ÚLTIMA SESSÃO</span><h3>${esc(last?.title||'Nenhuma registrada')}</h3><p>${esc(last?.body||'O resumo da sessão aparece aqui.')}</p></div>
   ${master?'<div class="item"><span class="meta">GRUPO</span><h3>Convide os jogadores</h3><p>Gere um link para eles entrarem na campanha.</p><div class="item-actions"><button class="primary" data-act="invite">Criar convite ↗</button></div></div>':''}
   <div class="item"><span class="meta">REGRAS</span><h3>Consulta do sistema</h3><p>Abre as regras adaptadas ao sistema desta campanha (${esc(c.system)}).</p><div class="item-actions"><button class="secondary" onclick="openRules()">Abrir regras</button></div></div>
@@ -137,7 +137,10 @@ function vitals(c){
     return {hp:['vidaAt',num(d.vidaAt??vidaMax),vidaMax,'Vida'],en:['pnAt',num(d.pnAt??pnMax),pnMax,'P/N'],def:14+attr('SAB')};
   }
   if(modelOf(c)==='op'){const e=d.ef||{},atual=(k,m)=>d[k]===undefined||d[k]===''?m:num(d[k]),pv=num(d.pvMax||e.pvMax),pe=num(d.peMax||e.peMax);
-    return {def:num(d.defesa||e.def),hp:['pvAtual',atual('pvAtual',pv),pv,'PV'],en:['peAtual',atual('peAtual',pe),pe,d.sanidade==='sem'?'PD':'PE']};}
+    const sem=d.sanidade==='sem', san=num(d.sanMax||e.sanMax), pts=sem?'PD':'PE', v=k=>d[k]||e[k];
+    return {def:num(d.defesa||e.def),hp:['pvAtual',atual('pvAtual',pv),pv,'PV'],en:['peAtual',atual('peAtual',pe),pe,pts],
+      san:!sem&&san?['sanAtual',atual('sanAtual',san),san,'Sanidade']:null,
+      info:[d.classe,d.progresso==='nex'?`NEX ${num(d.nex)}%`:`Nível ${num(d.nivel)||1}`,v('limite')?`${pts}/turno ${v('limite')}`:'',v('desl')?`Desloc. ${v('desl')} m`:''].filter(Boolean).join(' · ')};}
   const lvl=num(d.nivel)||1, mod=k=>Math.floor((num(d.atributos?.[k]??10)-10)/2), des=mod('des');
   const p=d.pericias?.pcp||{}, bt=1+Math.ceil(lvl/4);
   const atencao=10+mod('sab')+Math.floor(lvl/2)+(p.mestre?Math.floor(bt*1.5):p.treino?bt:0)+num(p.outros)+num(d.atencaoOutros);
@@ -150,7 +153,7 @@ function bar(c,[field,now,max,label],editable){
 async function setVital(id,field,delta){
   // lê a ficha de novo antes de somar, para não usar um número velho da tela
   const c=await db.one('characters',id);if(!c)return;
-  const v=vitals(c), alvo=[v.hp,v.en,v.intg].find(b=>b&&b[0]===field);if(!alvo)return;
+  const v=vitals(c), alvo=[v.hp,v.en,v.intg,v.san].find(b=>b&&b[0]===field);if(!alvo)return;
   await writeVital(c,field,Math.max(0,alvo[1]+delta));
   await showTab(currentTab);
 }
@@ -190,10 +193,10 @@ function initiative(state,rolls){
 async function viewTable(c,master){
   const [chars,rolls,state,party]=await Promise.all([db.list('characters',{campaign_id:c.id}),db.list('campaign_rolls',{campaign_id:c.id},60),db.getState(c.id),master?[]:partyData(c)]);
   const init=initiative(state,rolls), mine=x=>localMode()||x.owner_id===uid();
-  const cards=chars.map(x=>{const v=vitals(x);return `<div class="item"><span class="meta">${MODELS[modelOf(x)].glyph} ${esc(x.player_name||x.system)}</span><h3>${esc(x.name)} <span class="pill">Defesa ${v.def}</span></h3>${v.intg?`<p>Atenção ${v.atencao} · Iniciativa ${v.ini>=0?'+':''}${v.ini}${v.hp[1]<=0&&v.hp[2]?' · <span class="pill">Portas da Morte</span>':''}</p>`:''}${bar(x,v.hp,master)}${bar(x,v.en,master)}${v.intg?bar(x,v.intg,master):''}<div class="item-actions"><button class="secondary" data-act="sheet" data-id="${esc(x.id)}">${mine(x)?'Abrir ficha →':'Ver ficha'}</button></div></div>`}).join('');
+  const cards=chars.map(x=>{const v=vitals(x);return `<div class="item"><span class="meta">${MODELS[modelOf(x)].glyph} ${esc(x.player_name||x.system)}</span><h3>${esc(x.name)} <span class="pill">Defesa ${v.def}</span></h3>${v.intg?`<p>Atenção ${v.atencao} · Iniciativa ${v.ini>=0?'+':''}${v.ini}${v.hp[1]<=0&&v.hp[2]?' · <span class="pill">Portas da Morte</span>':''}</p>`:''}${v.info?`<p>${esc(v.info)}</p>`:''}${bar(x,v.hp,master)}${bar(x,v.en,master)}${v.intg?bar(x,v.intg,master):''}${v.san?bar(x,v.san,master):''}<div class="item-actions"><button class="secondary" data-act="sheet" data-id="${esc(x.id)}">${mine(x)?'Abrir ficha →':'Ver ficha'}</button></div></div>`}).join('');
   const group=master?'':`<p class="small muted">Grupo: ${party.map(p=>esc(p.characters||p.username)).join(' · ')||'—'}</p>`;
   const fm=c.system===MODELS.fm.system;
-  const extras=!fm?'':`${master?'<div class="toolbar"><button class="secondary" data-act="rest" data-id="short">Descanso curto</button><button class="secondary" data-act="rest" data-id="long">Descanso longo</button></div>':''}<p class="small muted">CD de tarefas: Fácil 10 · Média 15 · Difícil 20 · Muito difícil 30 · Lendário 40 · Quase impossível 50</p>`;
+  const extras=c.system===MODELS.op.system?'<p class="small muted">Testes de Ordem: em 3d20+5, vale o maior dado mais o bônus. DT: Fácil 10 · Médio 15 · Difícil 20 · Muito difícil 25.</p>':!fm?'':`${master?'<div class="toolbar"><button class="secondary" data-act="rest" data-id="short">Descanso curto</button><button class="secondary" data-act="rest" data-id="long">Descanso longo</button></div>':''}<p class="small muted">CD de tarefas: Fácil 10 · Média 15 · Difícil 20 · Muito difícil 30 · Lendário 40 · Quase impossível 50</p>`;
   return `<h3 class="block-title">${master?'Fichas do grupo':'Seus personagens nesta mesa'}</h3>${group}${extras}
   ${cards?`<div class="item-grid">${cards}</div>`:emptyBox('♟','Nenhuma ficha na mesa',master?'Os jogadores precisam escolher um personagem para esta campanha.':'Escolha o personagem que você vai jogar.','<button class="primary" data-act="pick">Escolher personagem</button>')}
   <div class="item-grid" style="margin-top:14px">
@@ -201,7 +204,7 @@ async function viewTable(c,master){
    <ol class="init">${init.list.map((e,i)=>`<li class="${i===init.turn?'turn':''}"><b>${e.value}</b><span>${esc(e.name)}</span>${master?`<button class="mini" data-act="up" data-id="${esc(e.id)}" title="Subir">↑</button><button class="mini" data-act="outinit" data-id="${esc(e.id)}" title="Tirar">×</button>`:''}</li>`).join('')||'<li class="muted">Ninguém na ordem ainda.</li>'}</ol>
    ${master?`<div class="inline"><input data-keep="iname" id="iname" placeholder="Nome (NPC, ameaça)"><input data-keep="ivalue" id="ivalue" type="number" placeholder="Valor"><button class="secondary" data-act="addinit">Adicionar</button></div><div class="item-actions"><button class="primary" data-act="next">Próximo turno →</button><button class="secondary" data-act="resetinit">Novo combate</button></div>`:''}</div>
   <div class="item"><span class="meta">ROLAGENS DA MESA</span>
-   <div class="inline"><input data-keep="expr" id="expr" placeholder="1d20+5"><input data-keep="elabel" id="elabel" placeholder="Para quê?"><button class="primary" data-act="roll">Rolar</button></div>
+   <div class="inline"><input data-keep="expr" id="expr" placeholder="${c.system===MODELS.op.system?'3d20+5':'1d20+5'}"><input data-keep="elabel" id="elabel" placeholder="Para quê?"><button class="primary" data-act="roll">Rolar</button></div>
    ${master?'<label class="check"><input type="checkbox" data-keep="secret" id="secret"> Rolagem secreta (só você vê)</label>':''}
    <div class="log">${rolls.map(r=>`<div class="log-line"><b class="total">${esc(r.total)}</b> <b>${esc(r.who)}</b>${r.user_id&&r.user_id===c.owner_id?' <span class="pill">Mestre</span>':''}${r.secret?' 🔒':''}<br>${esc(r.label)}</div>`).join('')||'<p class="small muted">As rolagens das fichas aparecem aqui.</p>'}</div>
    ${master&&rolls.length?'<button class="secondary" data-act="clearrolls">Limpar histórico</button>':''}</div></div>`;

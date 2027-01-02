@@ -296,7 +296,7 @@ async function openSheet(id){
   $('sheetCampaignBtn').hidden=!c.campaign_id;
   showRollTarget(ro?null:c.campaign_id);
   const frame=$('sheetFrame');
-  frame.src=MODELS[model].file+'?v=20270103&character='+encodeURIComponent(id)+(ro?'&ro=1':'');
+  frame.src=MODELS[model].file+'?v=20270104&character='+encodeURIComponent(id)+(ro?'&ro=1':'');
   navigate('sheet');
   if(useLocal&&!localMode())queueSave(activeSheet,{...data}); // tenta enviar o que ficou para trás
 }
