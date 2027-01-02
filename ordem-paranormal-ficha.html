@@ -737,7 +737,7 @@ return[]}
 const ROT={pvMax:'PV máximo',peMax:'PE máximo',sanMax:'Sanidade máxima',defesa:'Defesa',desl:'Deslocamento',limite:'PE por turno',dtRitual:'DT dos rituais',cargaMax:'Carga máxima'};
 auto=function(k,parts){if(parts){
 if(k==='cargaMax')parts=[['5 × Força (2 se Força 0)',A('FOR')?5*A('FOR'):2]];
-if(k==='defesa')parts=[['Base',10],['Agilidade',num('AGI')]];
+if(k==='defesa')parts=[['Base',10],['Agilidade',num('AGI')],['Outros',num('def_outros')]];
 if(k==='desl')parts=[['Base',9]];
 if(k==='limite'&&S.classe==='Sobrevivente')parts=[['Sobrevivente',1]];
 if(k==='dtRitual')parts=[['Base',10],['Limite por turno',E.limite],['Presença',num('PRE')]];
@@ -973,13 +973,13 @@ const inp=(k,extra='',ph='')=>`<input data-f="${k}" ${extra} placeholder="${ph}"
 const ELOP=['|Sem elemento','Sangue','Morte','Conhecimento','Energia','Medo'];
 const armaCampos=para=>campo('per','Perícia de acerto',sel('per',['Luta','Pontaria']),para)+campo('dano','Dano',inp('dano','','1d8'),para)+campo('bonus','Bônus de dano',inp('bonus','type="number"','0'),para)+campo('forca','Atributo no dano',sel('forca',['s|Soma Força','a|Soma Agilidade','i|Soma Intelecto','n|Sem soma']),para)+campo('margem','Crítico em',inp('margem','type="number" min="0" max="20"','20'),para)+campo('mult','Multiplicador',sel('mult',['2|x2','3|x3','4|x4','5|x5']),para)+campo('alc','Alcance',inp('alc'),para);
 function cartaoAtk(v){const d=document.createElement('div');d.className='ri atkc';
-d.innerHTML=oc('uid')+`<div class="fgrid">`+campo('nome','Arma / ataque',inp('nome'))+armaCampos()+campo('el','Elemento',sel('el',ELOP))+`</div><div class="atk-s"></div><div class="acoes"><button type="button" class="rb" data-atk>🎲 Atacar</button><span class="lig"></span><button type="button" class="x" data-del aria-label="Remover">× Remover</button></div>`;
+d.innerHTML=oc('uid')+oc('min')+`<div class="mhead"><b class="mnome"></b><button type="button" class="rb" data-atk>🎲 Atacar</button><button type="button" class="rb rmin" data-min></button><button type="button" class="x" data-del aria-label="Remover">×</button></div><div class="fgrid">`+campo('nome','Arma / ataque',inp('nome'))+armaCampos()+campo('el','Elemento',sel('el',ELOP))+`</div><div class="atk-s"></div><div class="acoes"><span class="lig"></span></div>`;
 return d}
 function cartaoInv(v){const d=document.createElement('div');d.className='ri itemc';
 const sks=['|— perícia —',...SK.map(s=>s[0]).filter(n=>n!=='Luta'&&n!=='Pontaria')];
-d.innerHTML=['uid','equip','cat','esp','def','mods','mald','base'].map(oc).join('')+
-`<div class="ihead">${inp('nome','aria-label="Nome do item" class="inome"','Nome do item')}<select data-f="tipo" aria-label="Tipo">${opt(['item|Item comum','arma|Arma','leve|Proteção leve','pesada|Proteção pesada','escudo|Escudo','acess|Acessório'])}</select><button type="button" class="rb eq"></button><button type="button" class="x" data-del aria-label="Remover">×</button></div>
-<div class="ibad"></div><div class="fgrid">`+
+d.innerHTML=['min','uid','equip','cat','esp','def','mods','mald','base'].map(oc).join('')+
+`<div class="ihead">${inp('nome','aria-label="Nome do item" class="inome"','Nome do item')}<select data-f="tipo" aria-label="Tipo">${opt(['item|Item comum','arma|Arma','leve|Proteção leve','pesada|Proteção pesada','escudo|Escudo','acess|Acessório'])}</select><button type="button" class="rb eq"></button><button type="button" class="x" data-del aria-label="Remover">×</button><button type="button" class="rb rmin" data-min></button></div>
+<div class="ibad"></div><div class="mres"></div><div class="fgrid">`+
 campo('catb','Categoria base',sel('catb',ROM.slice(0,5).map(c=>c+'|Cat. '+c)))+campo('espb','Espaços base',inp('espb','type="number" min="0" step="0.5"'))+campo('qtd','Quantidade',inp('qtd','type="number" min="0"','1'))+
 campo('defb','Defesa base',inp('defb','type="number"'),'leve pesada escudo')+armaCampos('arma')+campo('el','Elemento',sel('el',ELOP))+
 campo('sk','Bônus na perícia',sel('sk',sks),'acess')+campo('sk2','2ª perícia (função adicional)',sel('sk2',sks),'acess')+
@@ -1173,4 +1173,96 @@ if(RO)['bs','bi','bn'].forEach(i=>$('#'+i).hidden=true);
 </script>
 <style>#rt:has(.pl){display:flex;align-items:flex-end;gap:14px;line-height:1.1;margin-bottom:4px}
 #rt .pl{display:flex;flex-direction:column;align-items:center;font-size:36px!important;font-weight:800;color:inherit}#rt .sep{font-size:34px!important}#rt small{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted,#999)}#rt .sep{opacity:.45}</style>
+<script>
+(function(){
+function pintaMin(){$$('.atkc,.itemc').forEach(r=>{const min=!!G_(r,'min'),b=r.querySelector('.rmin');if(!b)return;
+r.classList.toggle('min',min);b.textContent=min?'▸ Expandir':'▾ Minimizar';b.setAttribute('aria-expanded',!min);
+if(r.classList.contains('atkc')){r.querySelector('.mnome').textContent=G_(r,'nome')||'Ataque sem nome';return}
+const q=G_(r,'qtd'),m=[];
+if(G_(r,'tipo')==='arma'){m.push('Dano '+(G_(r,'dano')||'—'),'Crítico '+(G_(r,'margem')===''?20:G_(r,'margem'))+' / x'+(G_(r,'mult')||2));if(G_(r,'alc'))m.push('Alcance '+G_(r,'alc'))}
+if(q&&q!=='1')m.push('Qtd. '+q);
+r.querySelector('.mres').textContent=m.join(' • ')})}
+const calcMin=calc;calc=function(){calcMin();pintaMin()};
+calc();
+})();
+</script>
+<style>
+.mhead{display:flex;flex:1 1 100%;width:100%;align-items:center;gap:8px;grid-column:1/-1}.mhead .mnome,.mres{display:none}.mhead .rmin{margin-left:auto}
+.atkc.min .mhead .mnome{display:block;min-width:0;overflow-wrap:anywhere}
+.atkc.min>.fgrid,.atkc.min .lig{display:none}
+.itemc.min>.fgrid,.itemc.min>.mdet,.itemc.min>textarea,.itemc.min .ihead select{display:none}
+.itemc .ihead{flex-wrap:wrap}.itemc .ihead .rmin{margin-left:auto}
+.itemc.min .mres:not(:empty){display:block;width:100%;font-size:13px;color:var(--muted);margin:4px 0}
+@media print{.rmin{display:none!important}}
+</style>
+<style>.atkc .mhead{flex-wrap:wrap;column-gap:14px}.atkc .mhead .mnome{display:block;min-width:0;overflow-wrap:anywhere;font-size:16px}.atkc .mhead [data-atk]{flex:0 0 auto}</style>
+<script>
+(function(){
+const campo=k=>$(`#p0 [data-k="${k}"]`),bloco=k=>campo(k).closest('.stat'),card=k=>campo(k).closest('.card');
+const at=card('AGI'),rec=card('pvAtual'),fa=bloco('AGI').parentNode;
+[at,rec].forEach(c=>c.classList.replace('s12','s6'));
+fa.className='atrib';['FOR','VIG','AGI','PRE','INT'].forEach(k=>fa.append(bloco(k)));
+rec.querySelector('h2').textContent='Recursos';
+const velho=bloco('pvAtual').parentNode,lista=document.createElement('div');lista.className='vitais';
+[['pv','Pontos de vida'],['pe','<span class="s-pe">Pontos de esforço</span><span class="s-pd">Pontos de determinação</span>'],['san','Sanidade']].forEach(([k,nome])=>{
+const m=bloco(k+'Max'),q=m.querySelector('.q'),selos=m.querySelector('.selos'),r=document.createElement('div');
+r.className='vrow'+(k==='san'?' m-san':'');r.innerHTML=`<label>${nome}</label><div class="vl"><span>/</span></div>`;
+const l=r.querySelector('.vl'),barra=l.firstChild,a=campo(k+'Atual'),b=campo(k+'Max');
+a.setAttribute('aria-label',k+' atual');b.setAttribute('aria-label',k+' máximo');
+l.insertBefore(a,barra);l.append(b);if(q)r.querySelector('label').append(' ',q);if(selos)l.append(selos);lista.append(r)});
+velho.replaceWith(lista);
+const comb=bloco('limite').parentNode;['limite','desl','defesa','resist'].forEach(k=>comb.append(bloco(k)));comb.classList.add('comb2');
+})();
+</script>
+<style>
+.atrib{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}.atrib>.stat{grid-column:span 2;min-width:0;text-align:center}
+.atrib>.stat:nth-child(4){grid-column:2/span 2}.atrib>.stat input{text-align:center;font-size:24px;font-weight:700;width:100%}
+.atrib>.stat label{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px}
+.vitais{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}.vl>input{box-sizing:border-box}#p0 .card.s6{min-width:0}.vrow{min-width:0;border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.vl{display:flex;align-items:center;gap:8px}.vl>input{min-width:0;width:auto}.vl>input[data-k$="Atual"]{flex:1.6 1 0;font-size:20px;font-weight:700}.vl>input[data-k$="Max"]{flex:1 1 0}.vl>.selos{flex:0 0 auto;margin:0}.vl>.selos:empty{display:none}
+.s-pd,body.sem-san .s-pe{display:none}body.sem-san .s-pd{display:inline}body.sem-san .vrow.m-san{display:none}
+.comb.comb2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,2fr);gap:10px}.comb.comb2>.stat{grid-column:auto;min-width:0}
+@media(max-width:700px){.comb.comb2{grid-template-columns:repeat(3,minmax(0,1fr))}.comb.comb2>.stat.full{grid-column:1/-1}}
+</style>
+<script>
+/* ===== visual do Combate ===== */
+(()=>{const comb=$('.comb'),bl=k=>comb.querySelector(`[data-k="${k}"]`).closest('.stat');
+['limite','desl','defesa','resist'].forEach(k=>bl(k).classList.add('cb-'+k));
+const d=bl('defesa');d.querySelector('.selos').insertAdjacentHTML('beforebegin','<div class="dsub"><div><label>Outros</label><input data-k="def_outros" type="number" placeholder="0" aria-label="Outros bônus de Defesa"></div></div>');
+d.querySelector('.dsub').append(d.querySelector('.selos'));const o=d.querySelector('[data-k="def_outros"]');o.value=S.def_outros||'';o.disabled=RO;
+const r=bl('resist').querySelector('[data-k="resist"]'),t=document.createElement('textarea');t.dataset.k='resist';t.setAttribute('aria-label','Resistências');t.value=S.resist||'';t.disabled=RO;r.replaceWith(t);
+calc()})();
+</script>
+<style>
+.comb.comb2{grid-template-columns:minmax(0,.8fr) minmax(0,.8fr) minmax(0,1.25fr) minmax(0,2.4fr);gap:10px;align-items:stretch}
+.comb.comb2>.stat{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;position:relative;padding:10px 8px;gap:6px}
+.comb.comb2>.stat>label{justify-content:center;min-height:22px;margin:0}
+.comb.comb2 .q{position:absolute;top:5px;right:5px;border:0;background:none;padding:0 3px;opacity:.7}
+.comb.comb2>.stat>input[data-k]{text-align:center}
+.cb-limite>input,.cb-desl>input,.cb-defesa>input[data-k="defesa"]{border:0!important;background:transparent!important;font-size:30px!important;font-weight:850;color:var(--good)!important;padding:0!important;width:100%;-moz-appearance:textfield;appearance:textfield}
+.cb-limite input::-webkit-inner-spin-button,.cb-desl input::-webkit-inner-spin-button,.cb-defesa input::-webkit-inner-spin-button{display:none}
+.cb-defesa>input[data-k="defesa"]{font-size:38px!important}
+.dsub{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%;border-top:1px solid var(--line);padding-top:6px}
+.dsub label{font-size:9px!important;margin:0 0 2px}
+.dsub output,.dsub input{display:block;width:100%;height:30px;line-height:28px;text-align:center;font-size:13px;font-weight:750;border:1px solid var(--line);border-radius:8px;padding:0}
+.cb-resist>input{max-width:440px;height:42px}
+.cb-resist #resauto{justify-content:center}
+.comb.comb2 .selos:empty{display:none}
+@media(max-width:700px){.comb.comb2{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.5fr);gap:6px}.comb.comb2>.stat{padding:8px 4px}.comb.comb2>.stat.full{grid-column:1/-1}.cb-limite>input,.cb-desl>input{font-size:24px!important}.comb.comb2 .q{top:1px;right:0}.comb.comb2>.stat>label{padding:0 10px}}
+.comb.comb2{grid-template-columns:repeat(3,140px) minmax(0,1fr)}
+.comb.comb2>.stat:not(.full){height:140px;padding:6px;gap:3px}
+.cb-defesa>input[data-k="defesa"]{font-size:32px!important;line-height:1.1}
+.dsub{grid-template-columns:1fr;border:0;padding:0;width:80px}
+.comb.comb2 .dsub label{justify-content:center;min-height:0}.dsub input{height:26px;line-height:24px}
+.cb-defesa>.selos{position:absolute;top:6px;left:6px;margin:0}
+.cb-defesa>.selos .selo{font-size:10px;padding:0 5px}
+.cb-resist>textarea{flex:1;width:100%;min-height:0;height:100%;resize:vertical;text-align:center}
+@media(max-width:700px){.comb.comb2{grid-template-columns:repeat(3,minmax(0,1fr))}.comb.comb2>.stat:not(.full){height:auto;aspect-ratio:1;min-height:0;width:100%;padding:3px}.cb-defesa>input[data-k="defesa"]{font-size:26px!important}.dsub{width:62px}.dsub input{height:22px;line-height:20px;font-size:12px!important}.comb.comb2>.stat>label{min-height:14px;padding:0 4px}.comb.comb2 .q{top:auto;bottom:2px;right:1px}.comb.comb2>.cb-resist{min-height:150px}}
+.comb.comb2 .dsub{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;margin-top:4px}
+.comb.comb2 .dsub>div:not(.selos){display:flex;align-items:center;gap:5px}
+.comb.comb2 .dsub label{margin:0}.comb.comb2 .dsub input{width:44px}
+.comb.comb2 .dsub .selos{position:static;display:flex;margin:0}.comb.comb2 .dsub .selos:empty{display:none}
+.comb.comb2 .dsub .selo{font-size:11px;padding:2px 6px}
+@media(max-width:700px){.comb.comb2 .cb-defesa .q{top:1px;bottom:auto}.comb.comb2 .dsub{gap:3px}.comb.comb2 .dsub>div:not(.selos){gap:3px}.comb.comb2 .dsub label{font-size:8px!important;letter-spacing:0}.comb.comb2 .dsub input{width:28px;padding:0}.comb.comb2 .dsub .selo{font-size:9px;padding:0 3px;margin:0}.comb.comb2 .dsub .fq{width:12px;height:12px;min-width:0;font-size:8px;line-height:12px;padding:0}}
+</style>
 </body></html>
