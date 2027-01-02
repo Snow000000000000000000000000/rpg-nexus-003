@@ -206,6 +206,13 @@ async function viewTable(c,master){
    <div class="log">${rolls.map(r=>`<div class="log-line"><b class="total">${esc(r.total)}</b> <b>${esc(r.who)}</b>${r.user_id&&r.user_id===c.owner_id?' <span class="pill">Mestre</span>':''}${r.secret?' 🔒':''}<br>${esc(r.label)}</div>`).join('')||'<p class="small muted">As rolagens das fichas aparecem aqui.</p>'}</div>
    ${master&&rolls.length?'<button class="secondary" data-act="clearrolls">Limpar histórico</button>':''}</div></div>`;
 }
+/* Ordem Paranormal: Nd20 vale o maior; 0d20 (ou menos) rola 2 ou mais e vale o menor */
+function rollOrdem(x){
+  const m=String(x).replace(/\s/g,'').toLowerCase().match(/^(-?\d*)d20([+-]\d+)?$/);if(!m)return null;
+  const n=m[1]===''?1:+m[1], pior=n<1, q=pior?2-n:n, b=+(m[2]||0);if(!Number.isFinite(q)||q>20)return null;
+  const r=Array.from({length:q},()=>1+Math.floor(Math.random()*20)), dado=pior?Math.min(...r):Math.max(...r);
+  return {total:dado+b,detail:`[${r.join(', ')}] ${pior?'menor':'maior'} ${dado}${b?(b>0?' + ':' − ')+Math.abs(b):''}${dado===20?' • 20 natural':''}`};
+}
 function rollExpr(x){
   const s=String(x).replace(/\s/g,'').toLowerCase();
   if(!/^(\d*d\d+|\d+)([+-](\d*d\d+|\d+))*$/.test(s))return null;
@@ -218,7 +225,7 @@ function rollExpr(x){
   return {total,detail:parts.join(' ')};
 }
 async function tableRoll(){
-  const x=$('expr').value.trim()||'1d20', r=rollExpr(x);if(!r)return notify('Use algo como 1d20+5 ou 3d10.',true);
+  const x=$('expr').value.trim()||'1d20', r=(currentCampaign.system===MODELS.op.system&&rollOrdem(x))||rollExpr(x);if(!r)return notify('Use algo como 1d20+5 ou 3d10.',true);
   const label=$('elabel').value.trim();
   await db.insert('campaign_rolls',{campaign_id:currentCampaign.id,who:userName()||'Mestre',label:`${label?label+': ':''}${x} → ${r.detail}`,total:String(r.total),secret:!!$('secret')?.checked});
   await showTab('table');
